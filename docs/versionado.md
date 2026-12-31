@@ -47,15 +47,12 @@ Repetir una ejecución la completa sin duplicar. El mismo número con otro conte
 
 **Una Release no significa que esté instalada.** Eso solo lo dice el [despliegue](despliegue.md#actualizar) y se ve en Soporte técnico.
 
-### Activarlo
+Es automático, como en LIV: no hay nada que encender. Para reintentar una publicación, ejecuta «Pruebas» sobre `main` desde la pestaña Actions.
 
-Está apagado. Para encenderlo, en GitHub:
+### Antes de instalar en un servidor
 
-1. Settings → Secrets and variables → Actions → Variables: crea `PUBLICAR_ENTREGAS` con el valor `si`.
-2. Settings → Rules: protege `main` (cambios por PR y comprobaciones obligatorias) y las etiquetas `v*` para que no se muevan ni se borren.
-3. Tras la primera publicación, el paquete puede quedar privado. Hazlo público, o deja en el servidor un acceso de solo lectura (`docker login ghcr.io` con un token `read:packages`).
-
-La primera entrega sale con la siguiente integración en `main`, o ejecutando «Pruebas» a mano desde la pestaña Actions.
+1. Settings → Rules: protege `main` (cambios por PR y comprobaciones obligatorias) y las etiquetas `v*` para que no se muevan ni se borren.
+2. El paquete de la imagen puede quedar privado. Hazlo público, o deja en el servidor un acceso de solo lectura (`docker login ghcr.io` con un token `read:packages`).
 
 ## Qué ve una persona
 

@@ -82,10 +82,10 @@ jobs:
     uses: ./.github/workflows/codeql.yml
 
   # Publicar no instala nada: deja la imagen y su manifiesto disponibles. Cada servidor decide cuándo los toma.
-  # Apagado hasta que exista la variable de repositorio PUBLICAR_ENTREGAS=si.
+  # Solo desde main y con todas las comprobaciones en verde. Un cambio que no llega al servidor no genera otra versión.
   publicar:
     needs: [pruebas, auditoria, imagen, despliegue, codeql]
-    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && vars.PUBLICAR_ENTREGAS == 'si'
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions: { contents: write, packages: write }
     concurrency: { group: publicar, cancel-in-progress: false }

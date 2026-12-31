@@ -23,7 +23,7 @@
 | Respaldo y verificación de restauración | VERIFICADA en contenedores; PENDIENTE DE CONFIGURACIÓN EXTERNA | Falta programarlos en el VPS |
 | Copia fuera del VPS | IMPLEMENTADA; PENDIENTE DE CONFIGURACIÓN EXTERNA | Nunca se probó con un destino real |
 | Versión única y declaración por cambio | VERIFICADA | [Versionado](versionado.md); GitHub rechaza un cambio sin declarar |
-| Publicación de imagen, Release y manifiesto | IMPLEMENTADA; PENDIENTE DE CONFIGURACIÓN EXTERNA | Probada contra un registro local. Falta `PUBLICAR_ENTREGAS=si` y la primera publicación real en GitHub |
+| Publicación de imagen, Release y manifiesto | IMPLEMENTADA; PENDIENTE DE CONFIGURACIÓN EXTERNA | Automática al integrar en `main`. Probada contra un registro local; falta comprobar la primera publicación real en GitHub |
 | Actualizar, volver y registrar | VERIFICADA en contenedores; PENDIENTE DE CONFIGURACIÓN EXTERNA | Con versión rota, migración fallida, cambio incompatible, artefacto alterado, interrupción y dos despliegues a la vez. Falta el VPS |
 | Actualización automática en horario | VERIFICADA en contenedores; PENDIENTE DE CONFIGURACIÓN EXTERNA | El temporizador de systemd nunca ha corrido en un servidor |
 | Aviso de versión nueva y borradores | VERIFICADA | En navegador. No cubre lo escrito en una celda o fila nueva de un tablero |
