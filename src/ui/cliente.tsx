@@ -150,7 +150,7 @@ export function Formulario({ accion, enviar = "Guardar", clase, riesgo, children
     });
   };
   const sueltos = r && !r.ok ? Object.entries(errores).filter(([k]) => !ref.current?.elements.namedItem(k)) : [];
-  if (r?.ok && r.revelar) return <Revelado {...r.revelar} alCerrar={() => { setR(null); cerrar?.(); }} />;
+  if (r?.ok && r.revelar) return <Revelado {...r.revelar} alCerrar={() => { const { ir } = r; setR(null); cerrar?.(); if (ir) router.push(ir); }} />;
   return <form ref={ref} className={clase ?? "formulario"} method="post" onSubmit={alEnviar} onInput={conservar} onClick={conservar} noValidate key={vez}><CtxErrores value={errores}><CtxBorrador value={recuperado}>
     {recuperado && <div className="recuperado" role="status">Recuperamos lo que habías escrito antes de la actualización. Revísalo antes de enviar.<button type="button" className="boton texto" onClick={() => { olvidar(clave.current); setRecuperado(null); setVez(vez + 1); }}>Descartar</button></div>}
     {children}
@@ -160,17 +160,17 @@ export function Formulario({ accion, enviar = "Guardar", clase, riesgo, children
 }
 function Revelado({ titulo, valor, nota, alCerrar }: { titulo: string; valor: string; nota: string; alCerrar: () => void }) {
   const [copiado, setCopiado] = useState(false);
-  return <div className="formulario" role="status"><h3>{titulo}</h3><div className="secreto"><code>{valor}</code><div><button type="button" className="boton chico" onClick={() => navigator.clipboard.writeText(valor).then(() => setCopiado(true))}>{copiado ? "Copiado" : "Copiar"}</button></div></div><p className="menor aviso">{nota}</p><div><button type="button" className="boton principal" onClick={alCerrar}>Ya lo guardé</button></div></div>;
+  return <div className="formulario revelado" role="status"><h3>{titulo}</h3><div className="secreto"><code>{valor}</code><div><button type="button" className="boton chico" onClick={() => navigator.clipboard.writeText(valor).then(() => setCopiado(true))}>{copiado ? "Copiado" : "Copiar"}</button></div></div><p className="menor aviso">{nota}</p><div><button type="button" className="boton principal" onClick={alCerrar}>Ya lo guardé</button></div></div>;
 }
-interface PropsCampo { nombre: string; etiqueta: string; tipo?: "text" | "textarea" | "select" | "date" | "email" | "password" | "file" | "number" | "url"; valor?: string | null; opciones?: { v: string; t: string }[]; vacio?: string; ayuda?: string; placeholder?: string; modo?: "decimal" | "numeric"; autocompletar?: string }
-export function Campo({ nombre, etiqueta, tipo = "text", valor, opciones, vacio, ayuda, placeholder, modo, autocompletar }: PropsCampo) {
+interface PropsCampo { nombre: string; etiqueta: string; tipo?: "text" | "textarea" | "select" | "date" | "email" | "password" | "file" | "number" | "url"; valor?: string | null; opciones?: { v: string; t: string }[]; vacio?: string; ayuda?: string; placeholder?: string; modo?: "decimal" | "numeric"; autocompletar?: string; foco?: boolean }
+export function Campo({ nombre, etiqueta, tipo = "text", valor, opciones, vacio, ayuda, placeholder, modo, autocompletar, foco }: PropsCampo) {
   const id = useId();
   const error = useContext(CtxErrores)[nombre];
   const p = { id, name: nombre, "aria-invalid": !!error, "aria-describedby": error || ayuda ? `${id}-d` : undefined };
   return <div className="campo"><label htmlFor={id}>{etiqueta}</label>
     {tipo === "textarea" ? <textarea {...p} defaultValue={valor ?? ""} placeholder={placeholder} />
       : tipo === "select" ? <select {...p} defaultValue={valor ?? ""}>{vacio !== undefined && <option value="">{vacio}</option>}{opciones?.map((o) => <option key={o.v} value={o.v}>{o.t}</option>)}</select>
-      : tipo === "file" ? <input {...p} type="file" /> : <input {...p} type={tipo} defaultValue={valor ?? ""} placeholder={placeholder} inputMode={modo} autoComplete={autocompletar ?? "off"} />}
+      : tipo === "file" ? <input {...p} type="file" /> : <input {...p} type={tipo} defaultValue={valor ?? ""} placeholder={placeholder} inputMode={modo} autoComplete={autocompletar ?? "off"} autoFocus={foco} />}
     {(error || ayuda) && <span id={`${id}-d`} className={error ? "error" : "ayuda"}>{error ?? ayuda}</span>}
   </div>;
 }

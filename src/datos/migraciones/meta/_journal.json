@@ -50,6 +50,13 @@
       "when": 1798698965287,
       "tag": "0006_columnas_propias",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1798701374320,
+      "tag": "0007_segundo_factor",
+      "breakpoints": true
     }
   ]
 }

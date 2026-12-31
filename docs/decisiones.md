@@ -24,3 +24,6 @@ Cada decisión se agrega y no se reescribe: si cambia, se anota una nueva que la
 | 18 | Un fallo devuelve la imagen, nunca los datos | Restaurar un respaldo borraría trabajo real sin que nadie lo decidiera | Tras una migración incompatible hace falta una persona |
 | 19 | Columnas propias en tres tablas tipadas, no en un campo JSON | La base sigue garantizando tipo, organización y referencias. Reemplaza a pedir desarrollo por cada dato nuevo | Un tipo de columna nuevo exige una migración |
 | 20 | Una columna propia vale para todos los tableros de su tipo de registro | La empresa compara proyectos con los mismos datos | No se puede agregar una columna a un solo proyecto |
+| 21 | Segundo factor con códigos temporales estándar (RFC 6238), exigido por defecto | Funciona sin Internet en el celular, sin proveedor ni costo por mensaje. Un SMS se puede desviar | Quien pierde el celular y sus códigos depende de otra persona |
+| 22 | El secreto del factor se cifra con una clave que vive en `.env`, no en la base | Quien obtenga un respaldo no puede generar códigos | Si se pierde esa clave, todos deben activar el suyo otra vez |
+| 23 | La sesión anota si presentó el factor y sin él no vale | Cubre carreras y sesiones abiertas por una versión anterior tras volver atrás | Al volver a una versión previa a la 0.3.0 el código deja de pedirse |

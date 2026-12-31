@@ -73,6 +73,7 @@ Toda escritura registra al actor: persona, servicio (LIV), automatización o cli
 ## Seguridad
 
 - Claves con scrypt. Los tokens de sesión, portal y servicio se guardan solo como resumen SHA-256.
+- Segundo factor con códigos temporales. Entre la clave y el código no hay sesión: existe un ingreso pendiente de 10 minutos que no da acceso a nada. Cinco códigos equivocados bloquean por 15 minutos.
 - Cookies `HttpOnly`, `SameSite=Lax` y, con HTTPS, `Secure` con prefijo `__Host-`: la del portal no sirve en gestión ni al revés.
 - Límite de intentos de ingreso, política de contenido con nonce y comprobación de origen en escrituras con cookie.
 - Cada proceso tiene su propio usuario de base y su propia clave de archivos.

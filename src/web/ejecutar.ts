@@ -28,7 +28,7 @@ export async function atender(superficie: Superficie, fn: () => Promise<Resultad
 export const ejecutar = (fn: (a: Actor) => Promise<Exito>): Promise<Resultado> => atender("gestion", async () => {
   const s = await sesionActual();
   if (!s) return { ok: false, error: "Tu sesión terminó. Abre SOREN en otra pestaña, ingresa y vuelve a enviar: lo que escribiste sigue aquí." };
-  if (s.debeCambiarClave) return { ok: false, error: "Primero debes cambiar tu clave inicial." };
+  if (s.pendiente) return { ok: false, error: s.pendiente === "clave" ? "Primero debes cambiar tu clave inicial." : "Primero debes activar tu segundo factor. Ábrelo en otra pestaña y vuelve a enviar: lo que escribiste sigue aquí." };
   const r = await fn(s.actor);
   refresh();
   return { ok: true, ...(typeof r === "string" ? { mensaje: r } : (r ?? {})) };

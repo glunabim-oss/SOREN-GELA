@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Arnés de entregas: publica versiones de mentira en un registro y un repositorio locales, y las instala con los guiones reales.
 # Protege lo que pasa cuando algo sale mal: versión rota, migración que falla, cambio incompatible, artefacto alterado, dos despliegues a la vez.
-# Uso: entregas.sh actualizar | fallas | incompatibles. Son independientes y pueden correr a la vez.
+# Uso: entregas.sh actualizar | fallas | incompatibles. Son independientes y pueden correr a la vez, también con instalar.sh: cada uno usa sus puertos.
 # No usa GitHub ni ningún servicio real. Con SOREN_IMAGEN parte de esa imagen; si no, de soren:local. Al terminar borra lo que creó.
 # shellcheck disable=SC2015 # «bien» no falla: A && bien || mal equivale a un si/si no.
 set -euo pipefail

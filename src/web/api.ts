@@ -20,7 +20,7 @@ async function autenticar(req: Request): Promise<Actor> {
   }
   const cookie = req.headers.get("cookie")?.split(/;\s*/).find((c) => c.startsWith(`${nombreCookie("gestion")}=`));
   const sesion = cookie ? await leerSesion(cookie.slice(cookie.indexOf("=") + 1)) : null;
-  if (!sesion || sesion.debeCambiarClave) throw new ErrorNoAutenticado();
+  if (!sesion || sesion.pendiente) throw new ErrorNoAutenticado();
   // Con cookie, una escritura debe venir de la propia aplicación.
   if (req.method !== "GET" && req.headers.get("origin") !== new URL(process.env.URL_GESTION!).origin) throw new ErrorPermiso("Origen no permitido.");
   return sesion.actor;

@@ -1,5 +1,5 @@
 import { randomBytes, scrypt, timingSafeEqual, type ScryptOptions } from "node:crypto";
-import { and, eq, gt, isNull, lt, sql } from "drizzle-orm";
+import { and, eq, gt, isNull, lt, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { nuevoToken, sha256 } from "@/base/huella";
 import { operacion } from "@/contratos/operacion";
@@ -34,13 +34,24 @@ export const anotarIntento = (clave: string) => bd().insert(t.intentosAcceso).va
 /* ---------- Sesiones ---------- */
 export const HORAS_SESION = 12;
 
-export const iniciarSesion = operacion("identidad.iniciarSesion", async (correo: string, clave: string, ip: string): Promise<string> => {
+/** `codigo`: la clave es correcta y falta el segundo factor. El token solo sirve para completar ese paso. */
+export interface Ingreso { paso: "listo" | "codigo"; token: string }
+export const MINUTOS_INGRESO = 10;
+
+/** Abre la sesión de alguien que ya se identificó por completo. */
+export async function abrirSesion(u: { id: string; organizacionId: string; nombre: string }, conSegundoFactor: boolean): Promise<string> {
+  const token = nuevoToken();
+  await bd().insert(t.sesiones).values({ tokenHash: sha256(token), usuarioId: u.id, organizacionId: u.organizacionId, conSegundoFactor, expiraEn: new Date(Date.now() + HORAS_SESION * 3_600_000) });
+  await registrarEvento({ organizacionId: u.organizacionId, tipo: "usuario", id: u.id, nombre: u.nombre }, { accion: "sesion.iniciar", entidad: "usuario", entidadId: u.id, resumen: "Inició sesión" });
+  return token;
+}
+export const iniciarSesion = operacion("identidad.iniciarSesion", async (correo: string, clave: string, ip: string): Promise<Ingreso> => {
   const c = correo.trim().toLowerCase();
   const [porCuenta, porIp] = [`cuenta:${c}`, `ip:${ip}`];
   await limitar(porCuenta, 8, 15);
   await limitar(porIp, 40, 15);
-  const [u] = await bd().select({ id: t.usuarios.id, claveHash: t.usuarios.claveHash, organizacionId: t.membresias.organizacionId, nombre: t.usuarios.nombre })
-    .from(t.usuarios).innerJoin(t.membresias, and(eq(t.membresias.usuarioId, t.usuarios.id), eq(t.membresias.activa, true)))
+  const [u] = await bd().select({ id: t.usuarios.id, claveHash: t.usuarios.claveHash, organizacionId: t.membresias.organizacionId, nombre: t.usuarios.nombre, conFactor: t.segundosFactores.activadoEn })
+    .from(t.usuarios).innerJoin(t.membresias, and(eq(t.membresias.usuarioId, t.usuarios.id), eq(t.membresias.activa, true))).leftJoin(t.segundosFactores, eq(t.segundosFactores.usuarioId, t.usuarios.id))
     .where(eq(sql`lower(${t.usuarios.correo})`, c)).orderBy(t.membresias.creadoEn).limit(1);
   // Con cuentas inexistentes se hace el mismo trabajo: el tiempo de respuesta no revela qué correos existen.
   const valida = await verificarClave(clave, u?.claveHash ?? (await (senuelo ??= cifrarClave("señuelo"))));
@@ -50,28 +61,34 @@ export const iniciarSesion = operacion("identidad.iniciarSesion", async (correo:
     throw new ErrorNoAutenticado("El correo o la clave no son correctos.");
   }
   await bd().delete(t.intentosAcceso).where(eq(t.intentosAcceso.clave, porCuenta));
+  if (!u.conFactor) return { paso: "listo", token: await abrirSesion(u, false) };
   const token = nuevoToken();
-  await bd().insert(t.sesiones).values({ tokenHash: sha256(token), usuarioId: u.id, organizacionId: u.organizacionId, expiraEn: new Date(Date.now() + HORAS_SESION * 3_600_000) });
-  await registrarEvento({ organizacionId: u.organizacionId, tipo: "usuario", id: u.id, nombre: u.nombre }, { accion: "sesion.iniciar", entidad: "usuario", entidadId: u.id, resumen: "Inició sesión" });
-  return token;
+  await bd().insert(t.ingresosPendientes).values({ tokenHash: sha256(token), usuarioId: u.id, organizacionId: u.organizacionId, expiraEn: new Date(Date.now() + MINUTOS_INGRESO * 60_000) });
+  return { paso: "codigo", token };
 });
 export const cerrarSesion = (token: string) => bd().delete(t.sesiones).where(eq(t.sesiones.tokenHash, sha256(token)));
 
-export interface Sesion { actor: Actor; correo: string; roles: string[]; debeCambiarClave: boolean; organizacion: { nombre: string; esDemostracion: boolean } }
+export interface Sesion {
+  actor: Actor; correo: string; roles: string[]; organizacion: { nombre: string; esDemostracion: boolean };
+  /** Lo que la persona debe resolver antes de usar SOREN. Mientras exista, la sesión no da acceso a nada más. */
+  pendiente: "clave" | "segundo_factor" | null;
+}
 
 export async function leerSesion(token: string): Promise<Sesion | null> {
   const [s] = await bd().select({
     id: t.usuarios.id, nombre: t.usuarios.nombre, correo: t.usuarios.correo, debeCambiarClave: t.usuarios.debeCambiarClave,
     roles: t.membresias.roles, organizacionId: t.organizaciones.id, organizacion: t.organizaciones.nombre, esDemostracion: t.organizaciones.esDemostracion,
+    exige: t.organizaciones.exigeSegundoFactor, conFactor: t.segundosFactores.activadoEn,
   }).from(t.sesiones)
     .innerJoin(t.usuarios, eq(t.usuarios.id, t.sesiones.usuarioId))
     .innerJoin(t.membresias, and(eq(t.membresias.usuarioId, t.usuarios.id), eq(t.membresias.organizacionId, t.sesiones.organizacionId), eq(t.membresias.activa, true)))
     .innerJoin(t.organizaciones, eq(t.organizaciones.id, t.sesiones.organizacionId))
-    .where(and(eq(t.sesiones.tokenHash, sha256(token)), gt(t.sesiones.expiraEn, new Date())));
+    .leftJoin(t.segundosFactores, eq(t.segundosFactores.usuarioId, t.usuarios.id))
+    .where(and(eq(t.sesiones.tokenHash, sha256(token)), gt(t.sesiones.expiraEn, new Date()), or(isNull(t.segundosFactores.activadoEn), t.sesiones.conSegundoFactor)));
   if (!s) return null;
   return {
     actor: { tipo: "usuario", id: s.id, nombre: s.nombre, organizacionId: s.organizacionId, permisos: permisosDeRoles(s.roles) },
-    correo: s.correo, roles: s.roles, debeCambiarClave: s.debeCambiarClave, organizacion: { nombre: s.organizacion, esDemostracion: s.esDemostracion },
+    correo: s.correo, roles: s.roles, pendiente: s.debeCambiarClave ? "clave" : s.exige && !s.conFactor ? "segundo_factor" : null, organizacion: { nombre: s.organizacion, esDemostracion: s.esDemostracion },
   };
 }
 
@@ -84,6 +101,7 @@ export const cambiarClave = operacion("identidad.cambiarClave", async (a: Actor,
   await enTransaccion(async () => {
     await bd().update(t.usuarios).set({ claveHash, debeCambiarClave: false }).where(eq(t.usuarios.id, u.id));
     await bd().delete(t.sesiones).where(eq(t.sesiones.usuarioId, u.id));
+    await bd().delete(t.ingresosPendientes).where(eq(t.ingresosPendientes.usuarioId, u.id));
     await auditar(a, { accion: "usuario.cambiar_clave", entidad: "usuario", entidadId: u.id, resumen: "Cambió su clave" });
   });
 });
@@ -122,8 +140,8 @@ export const actualizarMembresia = operacion("identidad.actualizarMembresia", as
 });
 export async function listarUsuarios(a: Actor) {
   exigir(a, "configuracion.administrar");
-  return filas<{ id: string; nombre: string; correo: string; roles: string[]; activa: boolean }>(sql`
-    select u.id, u.nombre, u.correo, m.roles, m.activa from membresias m join usuarios u on u.id = m.usuario_id where m.organizacion_id = ${a.organizacionId} order by m.activa desc, u.nombre`);
+  return filas<{ id: string; nombre: string; correo: string; roles: string[]; activa: boolean; con_factor: boolean }>(sql`
+    select u.id, u.nombre, u.correo, m.roles, m.activa, f.activado_en is not null as con_factor from membresias m join usuarios u on u.id = m.usuario_id left join segundos_factores f on f.usuario_id = u.id where m.organizacion_id = ${a.organizacionId} order by m.activa desc, u.nombre`);
 }
 
 /* ---------- Credenciales de servicio ---------- */
@@ -167,6 +185,7 @@ export async function actorDeCredencial(valor: string): Promise<Actor | null> {
 export async function limpiarVencidos() {
   const ahora = new Date();
   await bd().delete(t.sesiones).where(lt(t.sesiones.expiraEn, ahora));
+  await bd().delete(t.ingresosPendientes).where(lt(t.ingresosPendientes.expiraEn, ahora));
   await bd().delete(t.portalSesiones).where(lt(t.portalSesiones.expiraEn, ahora));
   await bd().delete(t.intentosAcceso).where(lt(t.intentosAcceso.creadoEn, new Date(+ahora - 86_400_000)));
   await bd().delete(t.idempotencia).where(lt(t.idempotencia.creadoEn, new Date(+ahora - 7 * 86_400_000)));

@@ -21,4 +21,5 @@ process.env.ALMACEN_DIRECTORIO = mkdtempSync(path.join(tmpdir(), "soren-pruebas-
 process.env.VERIFICAR_CONTRATOS = "1";
 process.env.REGISTRO_NIVEL ??= "nada";
 process.env.AMBIENTE = "pruebas";
+process.env.CLAVE_SEGUNDO_FACTOR = "5e".repeat(32);
 delete process.env.AVISOS_WEBHOOK;

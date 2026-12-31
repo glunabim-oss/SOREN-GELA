@@ -12,9 +12,10 @@ export type RolBd = (typeof ROLES_BD)[number];
 type Privilegios = Partial<Record<RolBd, string>>;
 
 export const TABLAS: Record<string, Privilegios> = {
-  organizaciones: { gestion: "s", worker: "s", portal: "s(id,nombre,es_demostracion)" },
+  organizaciones: { gestion: "s u(exige_segundo_factor)", worker: "s", portal: "s(id,nombre,es_demostracion)" },
   usuarios: { gestion: "siu" }, membresias: { gestion: "siu" }, credenciales_servicio: { gestion: "siu" },
-  sesiones: { gestion: "sid", worker: "s(expira_en) d" },
+  sesiones: { gestion: "sid u(con_segundo_factor)", worker: "s(expira_en) d" }, ingresos_pendientes: { gestion: "sid", worker: "s(expira_en) d" },
+  segundos_factores: { gestion: "siud" }, codigos_respaldo: { gestion: "siud" },
   intentos_acceso: { gestion: "sid", worker: "s(creado_en) d", portal: "si" },
   clientes: { gestion: "siu", portal: "s(id,nombre)" },
   contactos: { gestion: "siu" }, oportunidades: { gestion: "siu", worker: "s" }, seguimientos: { gestion: "si" },

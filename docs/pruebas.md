@@ -9,6 +9,7 @@ Cada archivo de `pruebas/arneses/` protege un riesgo. Usan PostgreSQL real con d
 | Persistencia | `persistencia`, `tableros` | Restricciones, transacciones y edición por celda |
 | Columnas propias | `columnas` | Tipos, permisos por área, historial, archivo y cambios simultáneos |
 | Permisos | `permisos`, `infraestructura` | Roles, organizaciones, proyectos y usuarios de base por proceso |
+| Segundo factor | `segundofactor` | Norma RFC 6238, un solo uso, límite de intentos, sesiones sin factor, cambio y recuperación |
 | Portal | `portal` | Publicaciones, accesos y documentos |
 | Concurrencia | `concurrencia`, `hallazgos-9a4dd15` | Operaciones simultáneas |
 | Idempotencia | `idempotencia` | Repeticiones y reintentos |

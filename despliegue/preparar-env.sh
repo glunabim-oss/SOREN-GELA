@@ -5,7 +5,7 @@ cd "$(dirname "$0")"; umask 077
 archivo="${1:-.env}"
 [ -f "$archivo" ] || cp .env.example "$archivo"
 chmod 600 "$archivo"
-for v in POSTGRES_PASSWORD CLAVE_BD_MIGRACIONES CLAVE_BD_GESTION CLAVE_BD_WORKER CLAVE_BD_PORTAL CLAVE_BD_RESPALDO SOPORTE_TOKEN; do
+for v in POSTGRES_PASSWORD CLAVE_BD_MIGRACIONES CLAVE_BD_GESTION CLAVE_BD_WORKER CLAVE_BD_PORTAL CLAVE_BD_RESPALDO CLAVE_SEGUNDO_FACTOR SOPORTE_TOKEN; do
   grep -q "^$v=" "$archivo" || echo "$v=" >> "$archivo"
   if grep -q "^$v=$" "$archivo"; then
     # Por la entrada estándar, para que la clave no aparezca en la lista de procesos.

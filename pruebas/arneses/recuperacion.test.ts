@@ -91,7 +91,7 @@ describe("interrupciones", () => {
     expect(await unaVez(admin, clave, "a", 201, async () => ({ ok: true }))).toMatchObject({ repetida: false });
   });
   it("desactivar una cuenta corta su sesión de inmediato", async () => {
-    const correo = `${randomUUID()}@prueba.test`, u = await crearUsuario(admin, { correo, nombre: "Se va", roles: ["colaborador"] }), token = await iniciarSesion(correo, u.claveInicial, "127.0.0.1");
+    const correo = `${randomUUID()}@prueba.test`, u = await crearUsuario(admin, { correo, nombre: "Se va", roles: ["colaborador"] }), { token } = await iniciarSesion(correo, u.claveInicial, "127.0.0.1");
     expect(await leerSesion(token)).not.toBeNull();
     await actualizarMembresia(admin, { usuarioId: u.id, roles: ["colaborador"], activa: false });
     expect(await leerSesion(token)).toBeNull();

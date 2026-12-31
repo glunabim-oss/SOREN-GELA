@@ -15,6 +15,7 @@
 | API v1 y OpenAPI | VERIFICADA | [openapi.json](openapi.json). Falta probarla desde LIV |
 | Correlación de punta a punta | VERIFICADA | [Trazabilidad](observabilidad.md) |
 | Visibilidad de eventos por área | VERIFICADA | [Matriz](matriz-permisos.md) |
+| Segundo factor de ingreso | VERIFICADA | Código del celular, códigos de respaldo y restablecimiento. Exigido por defecto. No cubre el portal, que entra por enlace, ni las credenciales de servicio. Falta probarlo con celulares reales |
 | Registro técnico sin datos sensibles, con rotación | VERIFICADA | Falta observar su volumen con uso real |
 | Métricas | VERIFICADA | Sin historia ni gráficos |
 | Panel de soporte y diagnóstico saneado | VERIFICADA | `/soporte`, con un rol propio |
@@ -23,7 +24,7 @@
 | Respaldo y verificación de restauración | VERIFICADA en contenedores; PENDIENTE DE CONFIGURACIÓN EXTERNA | Falta programarlos en el VPS |
 | Copia fuera del VPS | IMPLEMENTADA; PENDIENTE DE CONFIGURACIÓN EXTERNA | Nunca se probó con un destino real |
 | Versión única y declaración por cambio | VERIFICADA | [Versionado](versionado.md); GitHub rechaza un cambio sin declarar |
-| Publicación de imagen, Release y manifiesto | IMPLEMENTADA; PENDIENTE DE CONFIGURACIÓN EXTERNA | Automática al integrar en `main`. Probada contra un registro local; falta comprobar la primera publicación real en GitHub |
+| Publicación de imagen, Release y manifiesto | VERIFICADA | Automática al integrar en `main`. La primera fue la 0.2.0, en su segundo intento: GitHub rechazó la subida del primero |
 | Actualizar, volver y registrar | VERIFICADA en contenedores; PENDIENTE DE CONFIGURACIÓN EXTERNA | Con versión rota, migración fallida, cambio incompatible, artefacto alterado, interrupción y dos despliegues a la vez. Falta el VPS |
 | Actualización automática en horario | VERIFICADA en contenedores; PENDIENTE DE CONFIGURACIÓN EXTERNA | El temporizador de systemd nunca ha corrido en un servidor |
 | Aviso de versión nueva y borradores | VERIFICADA | En navegador. No cubre lo escrito en una celda o fila nueva de un tablero |
@@ -56,14 +57,14 @@ La interfaz son **tableros**: grupos con color, celdas editables, subelementos, 
 5. Cómo entran las cuotas y los cobros históricos de Monday.
 
 **Configuración externa**
-1. Encender la publicación en GitHub y proteger `main` y las etiquetas: [pasos](versionado.md#activarlo).
+1. Proteger `main` y las etiquetas en GitHub: [pasos](versionado.md#antes-de-instalar-en-un-servidor).
 2. VPS, cortafuegos, DNS y certificados.
 3. Bucket con versionado y sus dos credenciales.
-4. Copia externa cifrada de los respaldos y copia de `.env` fuera del VPS.
+4. Copia externa cifrada de los respaldos y copia de `.env` fuera del VPS, en otro lugar: contiene la clave que protege los segundos factores.
 5. Monitor externo, canal de avisos y un simulacro de recuperación completo.
 
 **Desarrollo**
-1. Segundo factor y recuperación de clave por correo. Hoy un administrador crea las cuentas y entrega la clave.
+1. Recuperación de clave por correo. Hoy un administrador crea las cuentas y entrega la clave.
 2. Límite de frecuencia en la API y credenciales de servicio restringidas a proyectos concretos.
 3. Reverso de un cobro ya distribuido.
 4. Prueba de carga y una prueba de intrusión hecha por un tercero.

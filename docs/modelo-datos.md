@@ -25,6 +25,12 @@ transversal: propuestas, auditoría, idempotencia, importaciones, referencias ex
 - Hay un proyecto por oportunidad como máximo, y un presupuesto aprobado por oportunidad.
 - La referencia a Monday (tablero, elemento y dirección) se guarda aparte del proyecto.
 
+## Segundo factor
+
+- `segundos_factores` guarda por persona el secreto vigente y, mientras cambia de celular, el nuevo. Ambos cifrados. `codigos_respaldo` guarda solo huellas hechas con clave.
+- `ingresos_pendientes` existe entre la clave y el código. Está aparte de `sesiones` para que nada lo confunda con una.
+- `sesiones.con_segundo_factor` dice si la sesión lo presentó. Con un factor activo, sin esa marca no vale.
+
 ## Columnas propias
 
 La empresa agrega columnas a clientes, oportunidades, proyectos, tareas, entregables, cuotas y gastos. No reemplazan los campos de SOREN.

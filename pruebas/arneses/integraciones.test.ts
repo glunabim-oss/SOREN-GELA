@@ -25,9 +25,11 @@ const pedir = (m: unknown, o: { auth?: string; cookie?: string; params?: object;
 }), { params: Promise.resolve(o.params ?? {}) as Promise<never> });
 
 let admin: Actor, p: Awaited<ReturnType<typeof proyectoAdjudicado>>, ajeno: Awaited<ReturnType<typeof proyectoAdjudicado>>, liv: { secreto: string; id: string }, lector: string, colaborador: string;
-const sesion = async (a: Actor) => {
+const sesion = async (a: Actor, conFactor = true) => {
   const token = randomUUID();
-  await bd().execute(sql`insert into sesiones (usuario_id, organizacion_id, token_hash, expira_en) values (${a.id}, ${a.organizacionId}, ${sha256(token)}, now() + interval '1 hour')`);
+  // Como quedaría tras ingresar con clave y código.
+  if (conFactor) await bd().execute(sql`insert into segundos_factores (usuario_id, secreto, activado_en, ultimo_paso) values (${a.id}, 'x', now(), 0) on conflict do nothing`);
+  await bd().execute(sql`insert into sesiones (usuario_id, organizacion_id, token_hash, con_segundo_factor, expira_en) values (${a.id}, ${a.organizacionId}, ${sha256(token)}, ${conFactor}, now() + interval '1 hour')`);
   return token;
 };
 beforeAll(async () => {
@@ -81,6 +83,13 @@ describe("escrituras por HTTP", () => {
     expect((await pedir(crearTarea, { auth: liv.secreto, params: params(), cuerpo: { titulo: "Otra" }, clave: "k1" })).status).toBe(409);
     const [a] = await bd().select().from(t.auditoria).where(sql`actor_tipo = 'servicio' and proyecto_id = ${p.proyectoId}`);
     expect(a!.actorNombre).toBe("LIV");
+  });
+  it("una sesión que aún no activa su segundo factor, o que no lo presentó, no lee ni escribe por la API", async () => {
+    const nuevo = await (await nuevaOrg()).persona("administrador"), s = await sesion(nuevo, false), o = { cookie: s, params: params(), cuerpo: { titulo: "Sin factor" }, origen: "http://localhost:3000", clave: randomUUID() };
+    expect((await pedir(proyecto, { cookie: s, params: params() })).status).toBe(401);
+    expect((await pedir(crearTarea, o)).status).toBe(401);
+    await sesion(nuevo);
+    expect((await pedir(proyecto, { cookie: s, params: params() })).status).toBe(401);
   });
   it("una escritura con cookie desde otro origen se rechaza", async () => {
     const s = await sesion(admin), o = { cookie: s, params: params(), cuerpo: { titulo: "CSRF" } };
