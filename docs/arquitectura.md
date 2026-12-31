@@ -61,6 +61,7 @@ La interfaz toma de Monday la forma de trabajar, no la forma de guardar. Un tabl
 - `src/modulos/tableros.ts` relaciona cada celda editable con su caso de uso. Lo que no figura ahí se rechaza en el servidor, y lo calculado (situación de una cuota, cobrado, pendiente) no figura.
 - Una celda guarda solo su campo, así dos personas pueden editar la misma fila sin pisarse.
 - Los cambios que exigen un dato (motivo, fecha, comprobante) lo piden antes de guardar. «Ganada» solo se alcanza adjudicando.
+- Las columnas propias (`src/modulos/columnas.ts`) se suman a las de SOREN al armar el tablero. Se editan por la misma acción que cualquier celda y nada las usa para calcular.
 - `comentarios` tiene una clave foránea por tipo de registro y la base exige exactamente una. Leer o escribir exige acceso al registro.
 
 ## Permisos

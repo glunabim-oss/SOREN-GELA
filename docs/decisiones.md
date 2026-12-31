@@ -22,3 +22,5 @@ Cada decisión se agrega y no se reescribe: si cambia, se anota una nueva que la
 | 16 | Actualiza un guion del servidor, no la aplicación | Dar Docker a la web equivale a darle el servidor completo | SOREN no tiene un botón «Actualizar» |
 | 17 | Mantenimiento breve en vez de dos versiones a la vez | Duplicar los procesos no cabe con holgura en 4 GB y obliga a coordinar el worker | Unos segundos de espera al actualizar |
 | 18 | Un fallo devuelve la imagen, nunca los datos | Restaurar un respaldo borraría trabajo real sin que nadie lo decidiera | Tras una migración incompatible hace falta una persona |
+| 19 | Columnas propias en tres tablas tipadas, no en un campo JSON | La base sigue garantizando tipo, organización y referencias. Reemplaza a pedir desarrollo por cada dato nuevo | Un tipo de columna nuevo exige una migración |
+| 20 | Una columna propia vale para todos los tableros de su tipo de registro | La empresa compara proyectos con los mismos datos | No se puede agregar una columna a un solo proyecto |

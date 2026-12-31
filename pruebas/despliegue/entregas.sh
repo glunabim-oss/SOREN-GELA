@@ -87,8 +87,9 @@ sed -i -e 's/^ACTUALIZACION=.*/ACTUALIZACION=automatica/' -e 's/^ACTUALIZACION_H
 lanzar 8.0.1 "" "RUN echo 'process.exit(1)' > server.js"; correr ./actualizar.sh --automatica
 igual "$r $(ultimo) $(version_viva) $(codigo "$G/api/salud/listo")" "1 revertida $actual 200" "si la versión nueva no responde, vuelve a la anterior"
 n="$(wc -l < "$SOREN_ESTADO/historial.jsonl")"; correr ./actualizar.sh --automatica; igual "$r $(wc -l < "$SOREN_ESTADO/historial.jsonl")" "0 $n" "no la vuelve a intentar sola"
+migradas="$(en_base 'select count(*) from drizzle.__drizzle_migrations')"
 lanzar 8.0.2 "ALTER TABLE no_existe ADD COLUMN x int;"; correr ./actualizar.sh --automatica
-igual "$r $(ultimo) $(version_viva) $(en_base 'select count(*) from drizzle.__drizzle_migrations where id > 6')" "1 revertida $actual 0" "una migración que falla no deja cambios"
+igual "$r $(ultimo) $(version_viva) $(en_base 'select count(*) from drizzle.__drizzle_migrations')" "1 revertida $actual $migradas" "una migración que falla no deja cambios"
 
 # Un error no previsto y una orden de detenerse.
 (cd "$trabajo/fuente"; echo a > nuevo.txt; git add nuevo.txt); echo b > "$servidor/nuevo.txt"; lanzar 8.0.4; correr ./actualizar.sh; rm "$servidor/nuevo.txt"

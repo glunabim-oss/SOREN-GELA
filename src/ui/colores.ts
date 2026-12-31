@@ -1,6 +1,9 @@
+import type { ColorEtiqueta } from "@/dominio/columnas";
 /** Colores de las celdas de estado y de los grupos. Todos admiten texto blanco encima (contraste AA). */
 const C = { gris: "#5f7190", verde: "#0a7f52", naranja: "#b45309", rojo: "#c52a2f", azul: "#0b66d8", morado: "#7a45d1", turquesa: "#0d7a8c", marino: "#0b2f63", rosa: "#b82e78", pizarra: "#44546d" };
 export const PALETA = [C.azul, C.morado, C.turquesa, C.naranja, C.verde, C.rosa, C.marino, C.rojo];
+/** Colores que puede elegir la empresa para sus etiquetas. */
+export const colorEtiqueta = (c: ColorEtiqueta) => C[c];
 const POR_VALOR: Record<string, string> = {
   nueva: C.gris, en_estudio: C.azul, propuesta_enviada: C.morado, pre_cierre: C.naranja, ganada: C.verde, perdida: C.rojo,
   en_desarrollo: C.azul, congelado: C.turquesa, terminado: C.verde, cancelado: C.pizarra,

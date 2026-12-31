@@ -4,6 +4,7 @@ import * as t from "../datos/esquema";
 import { hoy, sumarDias } from "../dominio/fechas";
 import { permisosDeRoles, type Rol } from "../dominio/permisos";
 import { adjudicar } from "../modulos/adjudicacion";
+import { columnasDe, crearColumna, escribirValor } from "../modulos/columnas";
 import * as com from "../modulos/comercial";
 import { crearPropuesta } from "../modulos/direccion";
 import { subirArchivo, vincularEnlace } from "../modulos/documentos";
@@ -127,6 +128,12 @@ const op3 = await com.crearOportunidad(comercial, { clienteId: mirador, nombre: 
 await com.cambiarEstadoOportunidad(comercial, op3.id, { estado: "perdida", motivoPerdida: "El cliente eligió una oferta con menor plazo." });
 await ops.crearTarea(direccion, { titulo: "Definir política de respaldos", responsableId: direccion.id, vence: d(7), prioridad: "alta" });
 await crearPropuesta({ tipo: "servicio", id: null, nombre: "LIV (demostración)", organizacionId: o!.id, permisos: new Set(["proyectos.leer", "proyectos.leer_todos", "propuestas.crear", "finanzas.leer"]) }, { tipo: "cuota.reprogramar", datos: { cuotaId: cuotas[2]!.id, fechaPrevista: d(45), motivo: "La entrega final se movió dos semanas" }, justificacion: "El hito de coordinación se reprogramó y la cuota final depende de la entrega." });
+// Columnas propias de ejemplo, como las que la empresa agregaría a sus tableros.
+const disciplina = await crearColumna(operaciones, "proyecto", { titulo: "Disciplina", tipo: "estado", opciones: [{ t: "Climatización", c: "azul" }, { t: "Ventilación", c: "turquesa" }, { t: "Mantención", c: "morado" }] });
+const superficie = await crearColumna(operaciones, "proyecto", { titulo: "Superficie", tipo: "numero", sufijo: "m²", suma: true }), carpeta = await crearColumna(operaciones, "proyecto", { titulo: "Carpeta", tipo: "enlace" });
+const etiquetas = (await columnasDe(operaciones, "proyecto")).find((c) => c.id === disciplina.id)!.opciones;
+for (const [id, i, m2] of [[torre, 0, "12.480,5"], [hotel, 1, "6.200"]] as const) { await escribirValor(operaciones, "proyecto", id, disciplina.id, etiquetas[i]!.id); await escribirValor(operaciones, "proyecto", id, superficie.id, m2); }
+await escribirValor(operaciones, "proyecto", torre, carpeta.id, "https://example.com/los-alerces");
 await evaluarAlertas(o!.id);
 
 console.log(`Datos de demostración cargados.\nCuentas: administrador, direccion, comercial, finanzas, operaciones, colaborador y soporte, todas @demo.test\nClave común: ${CLAVE}\nPortal del cliente: ${acceso.enlace}`);

@@ -2,25 +2,32 @@
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { memo, useCallback, useDeferredValue, useEffect, useMemo, useOptimistic, useRef, useState, useTransition, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
+import { leerEnlace } from "@/dominio/columnas";
+import { leerNumeroLocal } from "@/dominio/dinero";
 import { formatearFecha } from "@/dominio/fechas";
 import type { Destino } from "@/modulos/tableros";
 import { Campo, DialogoAbierto, Formulario, useAvisar, sinRespuesta } from "@/ui/cliente";
 import { colorEstable } from "@/ui/colores";
+import { archivarColumna, moverColumna } from "@/web/acciones/columnas";
 import { agregarFila, editarCelda, editarCeldaCon, editarVarias, editarVariasCon } from "@/web/acciones/tableros";
 import type { Resultado } from "@/web/ejecutar";
-import { Avatar, Celda, colorOpcion, Entrada, Flotante, ListaOpciones, type Abrir, type Cambiar } from "./celdas";
-import { avance, claveDe, comparar, opcionesDe, textoDe, totales, type Columna, type DatosTablero, type Fila, type Grupo, type Pedido, type Valor } from "./tipos";
+import { Avatar, Celda, colorOpcion, Entrada, Flotante, Lapiz, ListaOpciones, type Abrir, type Cambiar } from "./celdas";
+import { avance, claveDe, comparar, opcionesDe, sumaNumeros, textoDe, textoNumero, totales, type Columna, type DatosTablero, type Fila, type Grupo, type Pedido, type Valor } from "./tipos";
+import { DialogoColumna } from "./propias";
 import { Kanban, Mes } from "./vistas";
 
 const FILTRABLES = new Set(["estado", "opcion", "persona", "enlace", "si"]);
+const seFiltra = (c: Columna) => FILTRABLES.has(c.tipo) && !(c.propia && c.tipo === "enlace");
 const ANCHO: Record<Columna["tipo"], number> = { texto: 170, estado: 150, opcion: 130, persona: 160, fecha: 130, dinero: 150, numero: 110, avance: 160, enlace: 160, si: 90 };
 interface Preferencias { ocultas?: string[]; orden?: { col: string; desc: boolean } | null; agrupar?: string; plegados?: string[] }
-type Capa = { que: "persona" | "filtrar" | "ordenar" | "ocultar" | "agrupar"; ancla: DOMRect } | { que: "celda"; ancla: DOMRect; fila: Fila; col: Columna } | { que: "lote"; ancla: DOMRect; col: Columna };
+type Capa = { que: "persona" | "filtrar" | "ordenar" | "ocultar" | "agrupar"; ancla: DOMRect } | { que: "celda"; ancla: DOMRect; fila: Fila; col: Columna } | { que: "lote" | "columna"; ancla: DOMRect; col: Columna };
 const normal = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 
 function valorNuevo(col: Columna, fila: Fila | undefined, v: string | null): Valor {
   if (v === null) return null;
   if (col.tipo === "si") return v === "si";
+  if (col.tipo === "numero") try { return Number(leerNumeroLocal(v)); } catch { return fila?.celdas[col.id] ?? null; }
+  if (col.tipo === "enlace") { const u = leerEnlace(v); return u ? { t: v, href: u } : (fila?.celdas[col.id] ?? null); }
   if (col.tipo === "persona") return { id: v, t: opcionesDe(col, fila).find((o) => o.v === v)?.t ?? "" };
   return v;
 }
@@ -38,7 +45,7 @@ const FilaTabla = memo(function FilaTabla({ fila, columnas, color, marcada, marc
       {edita ? <Entrada tipo="texto" valor={fila.nombre} etiqueta="Nombre" guardar={(v) => renombrar!(fila, v)} cerrar={() => setEdita(false)} />
         : <span className="tb-texto">{fila.externo ? <a href={fila.href} target="_blank" rel="noreferrer">{fila.nombre}</a> : href ? <Link href={href} scroll={false} title={fila.nombre}>{fila.nombre}</Link> : <span>{fila.nombre}</span>}{fila.detalle && <small>{fila.detalle}</small>}</span>}
       {!!fila.sub?.length && !sub && <span className="tb-cuenta" title="Subelementos">{fila.sub.length}</span>}
-      {renombrar && !fila.fija && !edita && <button type="button" className="tb-lapiz" aria-label={`Cambiar el nombre de ${fila.nombre}`} onClick={() => setEdita(true)}><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M11.300 1.800a1.500 1.500 0 0 1 2.100 0l.8.8a1.500 1.500 0 0 1 0 2.100L5.500 13.400l-3.700.8.800-3.700z" /></svg></button>}
+      {renombrar && !fila.fija && !edita && <button type="button" className="tb-lapiz" aria-label={`Cambiar el nombre de ${fila.nombre}`} onClick={() => setEdita(true)}><Lapiz /></button>}
       {panel && <Globo id={fila.id} n={fila.comentarios ?? 0} nombre={fila.nombre} />}
     </div></th>
     {columnas.map((c) => <td key={c.id} data-tipo={c.tipo}><Celda col={c} fila={fila} abrir={abrir} cambiar={cambiar} /></td>)}
@@ -80,7 +87,7 @@ function Pie({ col, filas }: { col: Columna; filas: Fila[] }) {
     return l.length ? <span className="tb-barra" role="img" aria-label={texto} title={texto}>{l.map((x) => <i key={x.t} style={{ background: x.c, flexGrow: x.n }} />)}</span> : null;
   }
   if (col.tipo === "dinero" && col.suma) return <>{totales(col, filas).map((t) => <b key={t}>{t}</b>)}</>;
-  if (col.tipo === "numero" && col.suma) return <b>{filas.reduce((s, f) => s + (Number(f.celdas[col.id]) || 0), 0)}{col.sufijo}</b>;
+  if (col.tipo === "numero" && col.suma) return <b>{textoNumero(col, sumaNumeros(col, filas))}</b>;
   if (col.tipo === "fecha") { const l = filas.map((f) => f.celdas[col.id]).filter((x): x is string => typeof x === "string").sort(); if (!l.length) return null; const corto = (x: string) => formatearFecha(x).replace(/\s+(de\s+)?\d{4}$/, ""); return <small>{l[0] === l.at(-1) ? corto(l[0]!) : `${corto(l[0]!)} – ${corto(l.at(-1)!)}`}</small>; }
   if (col.tipo === "avance") { const l = filas.map((f) => avance(f.celdas[col.id] ?? null)).filter((x) => !!x), de = l.reduce((s, x) => s + x.de, 0); return de ? <small>{l.reduce((s, x) => s + x.n, 0)} de {de}</small> : null; }
   return null;
@@ -99,6 +106,7 @@ export function Tablero({ datos, nuevo }: { datos: DatosTablero; nuevo?: ReactNo
   const [abiertas, setAbiertas] = useState<ReadonlySet<string>>(new Set());
   const [capa, setCapa] = useState<Capa | null>(null);
   const [pedido, setPedido] = useState<{ ids: string[]; col: Columna; v: string | null; p: Pedido } | null>(null);
+  const [columna, setColumna] = useState<{ col?: Columna } | null>(null);
   const [ocupado, iniciar] = useTransition();
   const [filas, poner] = useOptimistic(datos.filas, (l: Fila[], c: { ids: string[]; col: Columna | null; v: string | null }) => {
     const una = (f: Fila): Fila => {
@@ -134,7 +142,7 @@ export function Tablero({ datos, nuevo }: { datos: DatosTablero; nuevo?: ReactNo
   /* Filtrar, ordenar y agrupar ocurre aquí, sobre filas que el servidor ya autorizó. */
   const visibles = useMemo(() => {
     const coincide = (f: Fila) => normal([f.nombre, f.detalle ?? "", ...columnas.map((c) => textoDe(c, f))].join(" ")).includes(busca);
-    const activos = Object.entries(filtros).filter(([, v]) => v.length).map(([id, v]) => [columnas.find((c) => c.id === id)!, v] as const);
+    const activos = Object.entries(filtros).filter(([, v]) => v.length).flatMap(([id, v]) => { const c = columnas.find((x) => x.id === id); return c ? [[c, v] as const] : []; });
     const l = filas.filter((f) => (!busca || coincide(f) || f.sub?.some(coincide)) && activos.every(([c, v]) => v.includes(claveDe(c, f)) || (c.tipo === "persona" && f.sub?.some((s) => v.includes(claveDe(c, s))))));
     const o = pref.orden, col = o && columnas.find((c) => c.id === o.col);
     if (o?.col === "nombre") l.sort((a, b) => (o.desc ? -1 : 1) * a.nombre.localeCompare(b.nombre, "es", { numeric: true }));
@@ -148,7 +156,7 @@ export function Tablero({ datos, nuevo }: { datos: DatosTablero; nuevo?: ReactNo
     if (!porOtra) return datos.grupos.map((g) => ({ ...g, filas: visibles.filter((f) => f.grupo === g.id) }));
     const m = new Map<string, Fila[]>();
     for (const f of [...visibles].sort((a, b) => comparar(porOtra, a, b))) { const k = claveDe(porOtra, f); m.set(k, [...(m.get(k) ?? []), f]); }
-    return [...m].map(([k, l]) => ({ id: `${porOtra.id}:${k}`, t: k ? textoDe(porOtra, l[0]!) : `Sin ${porOtra.t.toLowerCase()}`, c: porOtra.tipo === "estado" && k ? colorOpcion({ v: k, t: "" }) : colorEstable(k), filas: pref.orden ? visibles.filter((f) => l.includes(f)) : l }));
+    return [...m].map(([k, l]) => ({ id: `${porOtra.id}:${k}`, t: k ? textoDe(porOtra, l[0]!) : `Sin ${porOtra.t.toLowerCase()}`, c: porOtra.tipo === "estado" && k ? colorOpcion(opcionesDe(porOtra, l[0]!).find((o) => o.v === k) ?? { v: k, t: "" }) : colorEstable(k), filas: pref.orden ? visibles.filter((f) => l.includes(f)) : l }));
   }, [visibles, porOtra, datos.grupos, pref.orden]);
   const enPantalla = grupos.filter((g) => g.filas.length || (!acotado && g.agrega));
 
@@ -179,13 +187,16 @@ export function Tablero({ datos, nuevo }: { datos: DatosTablero; nuevo?: ReactNo
 
   const cerrarCapa = useCallback(() => setCapa(null), []);
   const boton = (que: "persona" | "filtrar" | "ordenar" | "ocultar" | "agrupar", on: boolean, children: ReactNode) => <button type="button" className="tb-boton" data-activo={on} aria-haspopup="dialog" onClick={(e) => setCapa({ que, ancla: e.currentTarget.getBoundingClientRect() })}>{children}</button>;
-  const colPersona = columnas.find((c) => c.tipo === "persona"), filtrables = columnas.filter((c) => FILTRABLES.has(c.tipo));
+  const colPersona = columnas.find((c) => c.tipo === "persona"), filtrables = columnas.filter(seFiltra);
   const nFiltros = Object.entries(filtros).filter(([k, v]) => v.length && k !== colPersona?.id).length, nPersona = colPersona ? (filtros[colPersona.id]?.length ?? 0) : 0;
   const alternar = (col: string, v: string) => setFiltros((x) => { const l = x[col] ?? []; return { ...x, [col]: l.includes(v) ? l.filter((y) => y !== v) : [...l, v] }; });
   const valores = (c: Columna) => { const m = new Map<string, { t: string; n: number }>(); for (const f of filas.flatMap((x) => (c.tipo === "persona" ? [x, ...(x.sub ?? [])] : [x]))) { const k = claveDe(c, f), x = m.get(k) ?? { t: k ? textoDe(c, f) : c.tipo === "persona" ? "Sin asignar" : "En blanco", n: 0 }; x.n++; m.set(k, x); } return [...m].sort(([a, x], [b, y]) => (!a ? 1 : !b ? -1 : x.t.localeCompare(y.t, "es"))); };
   const fichas = (c: Columna) => valores(c).map(([v, x]) => <button key={v} type="button" className="tb-ficha" aria-pressed={!!filtros[c.id]?.includes(v)} onClick={() => alternar(c.id, v)}>{c.tipo === "persona" && v && <Avatar p={{ id: v, t: x.t }} />}{x.t}<small>{x.n}</small></button>);
   const seleccionables = columnas.filter((c) => editor && c.edita && c.opciones && ["estado", "persona", "opcion"].includes(c.tipo));
   const colKanban = columnas.find((c) => c.id === datos.kanban), colMes = columnas.find((c) => c.id === datos.calendario);
+  const propias = datos.propias, administra = !!propias?.administra, propiasVisibles = columnas.filter((c) => c.propia);
+  const ocultar = (id: string) => { const o = columnas.filter((x) => !mostradas.includes(x)).map((x) => x.id); guardar({ ocultas: o.includes(id) ? o.filter((x) => x !== id) : [...o, id] }); };
+  const conColumna = (accion: () => Promise<Resultado>) => { setCapa(null); iniciar(async () => { await correr(accion); }); };
   const anchoTotal = mostradas.reduce((s, c) => s + (c.ancho ?? ANCHO[c.tipo]), 0);
 
   return <section className="tb" aria-busy={ocupado}>
@@ -209,9 +220,9 @@ export function Tablero({ datos, nuevo }: { datos: DatosTablero; nuevo?: ReactNo
       : <div className="tb-marco" onKeyDown={flechas}>{enPantalla.map((g) => { const plegado = !!pref.plegados?.includes(g.id), ids = g.filas.map((f) => f.id), todas = ids.length > 0 && ids.every((i) => marcadas.has(i));
         return <section key={g.id} className="tb-grupo" style={{ "--g": g.c } as React.CSSProperties}>
           <h2><button type="button" aria-expanded={!plegado} onClick={() => guardar({ plegados: plegado ? pref.plegados!.filter((x) => x !== g.id) : [...(pref.plegados ?? []), g.id] })}><span className="tb-flecha" aria-hidden="true" data-abierta={!plegado}>›</span>{g.t}</button><small>{g.filas.length === 1 ? "1 elemento" : `${g.filas.length} elementos`}</small></h2>
-          {!plegado && <table style={{ minWidth: `calc(var(--tb-nombre) + ${anchoTotal}px)` }}><caption className="oculto">{g.t}</caption>
+          {!plegado && <table style={{ minWidth: `calc(var(--tb-nombre) + ${anchoTotal + (administra ? 48 : 0)}px)` }}><caption className="oculto">{g.t}</caption>
             <colgroup><col className="tb-colnombre" />{mostradas.map((c) => <col key={c.id} style={{ width: c.ancho ?? ANCHO[c.tipo] }} />)}<col /></colgroup>
-            <thead><tr><th scope="col" className="tb-nombre"><div><input type="checkbox" aria-label={`Seleccionar todo en ${g.t}`} checked={todas} disabled={!ids.length} onChange={() => setMarcadas((s) => { const n = new Set(s); for (const i of ids) if (todas) n.delete(i); else n.add(i); return n; })} />{datos.columnaNombre}</div></th>{mostradas.map((c) => <th key={c.id} scope="col" data-tipo={c.tipo} title={c.nota} aria-sort={pref.orden?.col === c.id ? (pref.orden.desc ? "descending" : "ascending") : undefined}>{c.t}{pref.orden?.col === c.id && (pref.orden.desc ? " ↓" : " ↑")}</th>)}<th className="tb-relleno" /></tr></thead>
+            <thead><tr><th scope="col" className="tb-nombre"><div><input type="checkbox" aria-label={`Seleccionar todo en ${g.t}`} checked={todas} disabled={!ids.length} onChange={() => setMarcadas((s) => { const n = new Set(s); for (const i of ids) if (todas) n.delete(i); else n.add(i); return n; })} />{datos.columnaNombre}</div></th>{mostradas.map((c) => <th key={c.id} scope="col" data-tipo={c.tipo} title={c.nota} aria-sort={pref.orden?.col === c.id ? (pref.orden.desc ? "descending" : "ascending") : undefined}><button type="button" className="tb-titulo" aria-haspopup="dialog" onClick={(e) => setCapa({ que: "columna", col: c, ancla: e.currentTarget.getBoundingClientRect() })}><span>{c.t}</span>{pref.orden?.col === c.id && (pref.orden.desc ? " ↓" : " ↑")}</button></th>)}<th className="tb-relleno">{administra && <button type="button" className="tb-mas" aria-label="Nueva columna" title="Nueva columna" onClick={() => setColumna({})}>+</button>}</th></tr></thead>
             <tbody>{g.filas.map((f) => { const abierta = abiertas.has(f.id) || (!!busca && !!f.sub?.some((s) => normal(s.nombre).includes(busca))), subs = !!f.sub?.length || !!datos.agregar?.sub, comun = { columnas: mostradas, color: g.c, marcar, abrir, cambiar, renombrar: editor && datos.campoNombre ? renombrar : undefined, panel: datos.panel && !!editor };
               return [<FilaTabla key={f.id} {...comun} fila={f} marcada={marcadas.has(f.id)} href={hrefDe(f)} abierta={abierta} desplegar={subs ? desplegar : undefined} activa={activo === f.id} />,
                 ...(abierta ? (f.sub ?? []).map((s) => <FilaTabla key={s.id} {...comun} sub fila={s} marcada={marcadas.has(s.id)} href={hrefDe(s)} activa={activo === s.id} />) : []),
@@ -227,15 +238,26 @@ export function Tablero({ datos, nuevo }: { datos: DatosTablero; nuevo?: ReactNo
       {seleccionables.map((c) => <button key={c.id} type="button" className="boton chico" disabled={ocupado} onClick={(e) => setCapa({ que: "lote", col: c, ancla: e.currentTarget.getBoundingClientRect() })}>{c.t}</button>)}
       <button type="button" className="boton chico" onClick={exportar}>Exportar CSV</button><button type="button" className="boton chico texto" onClick={() => setMarcadas(new Set())}>Quitar selección</button></div>}
 
-    {capa && <Flotante key={`${capa.que}${capa.ancla.left}${capa.ancla.top}`} ancla={capa.ancla} cerrar={cerrarCapa} etiqueta={capa.que === "celda" ? `${capa.col.t} de ${capa.fila.nombre}` : capa.que === "lote" ? capa.col.t : { persona: "Filtrar por persona", filtrar: "Filtrar", ordenar: "Ordenar", ocultar: "Columnas visibles", agrupar: "Agrupar" }[capa.que]}>
+    {capa && <Flotante key={`${capa.que}${capa.ancla.left}${capa.ancla.top}`} ancla={capa.ancla} cerrar={cerrarCapa} etiqueta={capa.que === "celda" ? `${capa.col.t} de ${capa.fila.nombre}` : capa.que === "lote" || capa.que === "columna" ? capa.col.t : { persona: "Filtrar por persona", filtrar: "Filtrar", ordenar: "Ordenar", ocultar: "Columnas visibles", agrupar: "Agrupar" }[capa.que]}>
       {capa.que === "celda" ? <ListaOpciones col={capa.col} fila={capa.fila} elegir={(v) => { setCapa(null); if (v !== claveDe(capa.col, capa.fila)) cambiar(capa.fila, capa.col, v); }} />
         : capa.que === "lote" ? <ListaOpciones col={capa.col} elegir={(v) => { setCapa(null); alLote(capa.col, v); }} />
+        : capa.que === "columna" ? <div className="flo-lista"><h3>{capa.col.t}</h3>{capa.col.nota && <p className="minimo">{capa.col.nota}</p>}
+          {([[false, "Orden ascendente"], [true, "Orden descendente"]] as const).map(([desc, t]) => { const on = pref.orden?.col === capa.col.id && pref.orden.desc === desc; return <button key={t} type="button" aria-pressed={on} onClick={() => { setCapa(null); guardar({ orden: on ? null : { col: capa.col.id, desc } }); }}>{t}{on && <small>Quitar</small>}</button>; })}
+          {seFiltra(capa.col) && <button type="button" aria-pressed={porOtra === capa.col} onClick={() => { setCapa(null); guardar({ agrupar: porOtra === capa.col ? undefined : capa.col.id }); }}>Agrupar por esta columna</button>}
+          <button type="button" onClick={() => { setCapa(null); ocultar(capa.col.id); }}>Ocultar para mí</button>
+          {administra && capa.col.propia && <><hr /><button type="button" onClick={() => { setCapa(null); setColumna({ col: capa.col }); }}>Editar columna</button>
+            {propiasVisibles[0] !== capa.col && <button type="button" onClick={() => conColumna(() => moverColumna(capa.col.id, false))}>Mover a la izquierda</button>}
+            {propiasVisibles.at(-1) !== capa.col && <button type="button" onClick={() => conColumna(() => moverColumna(capa.col.id, true))}>Mover a la derecha</button>}
+            <button type="button" onClick={() => conColumna(() => archivarColumna(capa.col.id, true))}>Archivar para todos</button></>}</div>
         : capa.que === "persona" ? <div className="flo-valores"><h3>Persona</h3><div>{fichas(colPersona!)}</div></div>
         : capa.que === "filtrar" ? <div className="flo-valores">{filtrables.filter((c) => c !== colPersona).map((c) => <section key={c.id}><h3>{c.t}</h3><div>{fichas(c)}</div></section>)}</div>
         : capa.que === "ordenar" ? <div className="flo-lista"><h3>Ordenar por</h3>{[{ id: "nombre", t: datos.columnaNombre }, ...columnas].map((c) => { const on = pref.orden?.col === c.id; return <button key={c.id} type="button" aria-pressed={on} onClick={() => guardar({ orden: on ? (pref.orden!.desc ? null : { col: c.id, desc: true }) : { col: c.id, desc: false } })}>{c.t}<small>{on ? (pref.orden!.desc ? "Descendente" : "Ascendente") : ""}</small></button>; })}<p className="minimo">Pulsa otra vez para invertir y una tercera para quitar el orden.</p></div>
-        : capa.que === "ocultar" ? <div className="flo-lista"><h3>Columnas visibles</h3>{columnas.map((c) => <label key={c.id} className="opcion"><input type="checkbox" checked={mostradas.includes(c)} onChange={() => { const o = columnas.filter((x) => !mostradas.includes(x)).map((x) => x.id); guardar({ ocultas: o.includes(c.id) ? o.filter((x) => x !== c.id) : [...o, c.id] }); }} />{c.t}</label>)}</div>
+        : capa.que === "ocultar" ? <div className="flo-lista"><h3>Columnas visibles</h3>{columnas.map((c) => <label key={c.id} className="opcion"><input type="checkbox" checked={mostradas.includes(c)} onChange={() => ocultar(c.id)} />{c.t}</label>)}
+          {administra && <button type="button" className="quitar" onClick={() => { setCapa(null); setColumna({}); }}>+ Nueva columna</button>}
+          {administra && propias!.archivadas.length > 0 && <><h3>Archivadas</h3>{propias!.archivadas.map((c) => <button key={c.id} type="button" onClick={() => conColumna(() => archivarColumna(c.id, false))}>{c.t}<small>Devolver</small></button>)}</>}</div>
         : <div className="flo-lista"><h3>Agrupar por</h3><button type="button" aria-pressed={!porOtra} onClick={() => { setCapa(null); guardar({ agrupar: undefined }); }}>Grupos del tablero</button>{filtrables.map((c) => <button key={c.id} type="button" aria-pressed={porOtra === c} onClick={() => { setCapa(null); guardar({ agrupar: c.id }); }}>{c.t}</button>)}</div>}
     </Flotante>}
+    {columna && propias && <DialogoColumna propias={propias} col={columna.col} cerrar={() => setColumna(null)} />}
     {pedido && <DialogoAbierto titulo={pedido.p.titulo} cerrar={() => setPedido(null)}><Formulario enviar={pedido.p.enviar} accion={async (f) => { const r = pedido.ids.length === 1 ? await editarCeldaCon(editor!, pedido.ids[0]!, pedido.col.id, pedido.v, f) : await editarVariasCon(editor!, pedido.ids, pedido.col.id, pedido.v, f); if (r.ok) setMarcadas(new Set()); return r; }}>{pedido.p.nota && <p className="tenue">{pedido.p.nota}</p>}{pedido.p.campos.map((c) => <Campo key={c.nombre} {...c} />)}</Formulario></DialogoAbierto>}
   </section>;
 }

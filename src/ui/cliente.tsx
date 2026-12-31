@@ -94,7 +94,7 @@ export function DialogoAbierto({ titulo, cerrar, children }: { titulo: string; c
 const CtxErrores = createContext<Record<string, string>>({});
 const CtxBorrador = createContext<Borrador["valores"] | null>(null);
 /** Las listas que se editan por filas viajan en un campo oculto: se reponen desde ahí. */
-function useFilasGuardadas<T>(nombre: string, poner: (filas: T[]) => void) {
+export function useFilasGuardadas<T>(nombre: string, poner: (filas: T[]) => void) {
   const v = useContext(CtxBorrador)?.[nombre]?.[0];
   useEffect(() => { if (v) try { poner(JSON.parse(v) as T[]); } catch { /* borrador ilegible */ } }, [v]);
 }

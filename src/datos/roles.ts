@@ -30,6 +30,7 @@ export const TABLAS: Record<string, Privilegios> = {
   acuerdos: { gestion: "si", worker: "s" }, acuerdo_partes: { gestion: "si", worker: "s" },
   liquidaciones: { gestion: "si", worker: "s" }, liquidacion_partes: { gestion: "si u(id)", worker: "s" }, liquidacion_pagos: { gestion: "si", worker: "s" },
   gastos: { gestion: "siu", worker: "s" }, comentarios: { gestion: "si" },
+  columnas_propias: { gestion: "siu" }, columna_opciones: { gestion: "siu" }, columna_valores: { gestion: "siud" },
   auditoria: { gestion: "si", portal: "i" },
   propuestas: { gestion: "siu" }, alertas: { gestion: "s", worker: "siud" }, idempotencia: { gestion: "si", worker: "s(creado_en) d" },
   trabajos: { gestion: "siu", worker: "siud" }, trabajo_intentos: { gestion: "s", worker: "siud" },

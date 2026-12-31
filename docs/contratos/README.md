@@ -12,6 +12,7 @@ Todo caso de uso que cambia datos o entrega un archivo pasa por `operacion()`, q
 | [operaciones](operaciones.md) | El proyecto y su plan: estado, fases, tareas, hitos, entregables, equipo y plantillas. | `nucleo` | 14 |
 | [documentos](documentos.md) | Registro, versiones y descarga autorizada de archivos. Es el único módulo interno que usa el adaptador de almacenamiento. | `nucleo`, `comercial` | 4 |
 | [portal](portal.md) | Lo que ve el cliente: publicaciones, accesos y descargas. El lado del cliente es de solo lectura y corre con un usuario de base que no alcanza proyectos ni finanzas. | `nucleo`, `identidad` | 6 |
+| [columnas](columnas.md) | Columnas que la empresa agrega a sus tableros, sus etiquetas y sus valores. | `nucleo`, `elementos`, `operaciones` | 5 |
 | [consistencia](consistencia.md) | Comprueba que los datos de negocio cuadren. Solo lee: informa y nunca corrige. | `nucleo` | 0 |
 | [direccion](direccion.md) | Indicadores, actividad, aprobación de propuestas y búsqueda. Lee todas las áreas y escribe solo propuestas. | `nucleo`, `finanzas`, `operaciones` | 2 |
 | [elementos](elementos.md) | Conversación e historial, comunes a cualquier registro. | `nucleo`, `comercial`, `finanzas`, `operaciones`, `direccion` | 1 |
@@ -21,5 +22,5 @@ Todo caso de uso que cambia datos o entrega un archivo pasa por `operacion()`, q
 | [migracion](migracion.md) | Carga de registros de Monday a revisión y su conciliación. Nunca escribe en Monday. | `nucleo`, `adjudicacion` | 2 |
 | [nucleo](nucleo.md) | Actor, autorización, validación, auditoría y paginación. No contiene reglas de un área. | Ninguno | 0 |
 | [soporte](soporte.md) | Estado de la plataforma, supervisión, alertas técnicas y paquete de diagnóstico. | `nucleo`, `consistencia` | 2 |
-| [tableros](tableros.md) | Traduce la edición de una celda al caso de uso que corresponde. No tiene reglas ni escribe datos. | `nucleo`, `comercial`, `finanzas`, `operaciones` | 0 |
+| [tableros](tableros.md) | Traduce la edición de una celda al caso de uso que corresponde. No tiene reglas ni escribe datos. | `nucleo`, `columnas`, `comercial`, `finanzas`, `operaciones` | 0 |
 | [trabajos](trabajos.md) | Cola de trabajos en segundo plano y alertas de negocio. | `nucleo`, `identidad`, `incidentes`, `soporte` | 2 |

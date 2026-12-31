@@ -15,6 +15,7 @@ export const PERMISOS = {
   "direccion.leer": "Ver indicadores, actividad y supervisión",
   "direccion.aprobar": "Resolver propuestas pendientes",
   "propuestas.crear": "Proponer cambios para aprobación",
+  "tableros.columnas": "Agregar y modificar columnas propias en los tableros de su área",
   "configuracion.administrar": "Administrar usuarios, credenciales e importaciones",
   "soporte.diagnosticar": "Ver el estado técnico, incidentes y paquete de diagnóstico",
   "soporte.reintentar": "Devolver a la cola trabajos técnicos en revisión",
@@ -25,9 +26,9 @@ const COMUN: Permiso[] = ["proyectos.leer", "tareas.editar", "propuestas.crear"]
 export const ROLES = {
   administrador: { nombre: "Administrador", permisos: Object.keys(PERMISOS) as Permiso[] },
   direccion: { nombre: "Dirección", permisos: (Object.keys(PERMISOS) as Permiso[]).filter((p) => p !== "configuracion.administrar" && !p.startsWith("soporte.")) },
-  comercial: { nombre: "Comercial", permisos: [...COMUN, "comercial.leer", "comercial.editar", "proyectos.leer_todos", "documentos.editar"] as Permiso[] },
-  finanzas: { nombre: "Finanzas", permisos: [...COMUN, "comercial.leer", "finanzas.leer", "finanzas.editar", "finanzas.liquidar", "proyectos.leer_todos", "documentos.editar"] as Permiso[] },
-  operaciones: { nombre: "Operaciones", permisos: [...COMUN, "proyectos.leer_todos", "proyectos.editar", "documentos.editar", "portal.publicar"] as Permiso[] },
+  comercial: { nombre: "Comercial", permisos: [...COMUN, "comercial.leer", "comercial.editar", "proyectos.leer_todos", "documentos.editar", "tableros.columnas"] as Permiso[] },
+  finanzas: { nombre: "Finanzas", permisos: [...COMUN, "comercial.leer", "finanzas.leer", "finanzas.editar", "finanzas.liquidar", "proyectos.leer_todos", "documentos.editar", "tableros.columnas"] as Permiso[] },
+  operaciones: { nombre: "Operaciones", permisos: [...COMUN, "proyectos.leer_todos", "proyectos.editar", "documentos.editar", "portal.publicar", "tableros.columnas"] as Permiso[] },
   // Solo lo técnico: quien da soporte no necesita ver clientes, proyectos ni importes.
   soporte: { nombre: "Soporte técnico", permisos: ["soporte.diagnosticar", "soporte.reintentar"] as Permiso[] },
   colaborador: { nombre: "Colaborador", permisos: [...COMUN, "documentos.editar"] as Permiso[] },
