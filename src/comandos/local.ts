@@ -15,7 +15,8 @@ const PROGRAMA = dirname(dirname(fileURLToPath(import.meta.url))), WINDOWS = pro
 const CASA = process.env.SOREN_CASA || join(process.env.LOCALAPPDATA || join(homedir(), ".local", "share"), "GELA", "SOREN");
 const DATOS = join(CASA, "datos"), BASE = join(DATOS, "base"), REGISTROS = join(DATOS, "registros");
 const AJUSTES = join(DATOS, "ajustes.json"), ABIERTO = join(DATOS, "abierto.json");
-const PUERTO = 3000;
+/** Únicas direcciones que usa. */
+const PUERTOS = Array.from({ length: 20 }, (_, i) => 3000 + i);
 const { version } = JSON.parse(readFileSync(join(PROGRAMA, "package.json"), "utf8")) as { version: string };
 interface Ajustes { clave: string; claveSegundoFactor: string; preparada: boolean; portal: string | null }
 
@@ -29,7 +30,7 @@ const libre = (puerto: number) => new Promise<number | null>((resuelve) => {
   const s = createServer().once("error", () => resuelve(null)).listen(puerto, "127.0.0.1", () => { const d = s.address(); s.close(() => resuelve(d && typeof d === "object" ? d.port : null)); });
 });
 async function puertoWeb() {
-  for (let p = PUERTO; p < PUERTO + 20; p++) if (await libre(p)) return p;
+  for (const p of PUERTOS) if (await libre(p)) return p;
   throw new Falla("No hay una dirección libre para SOREN. Cierra otros programas y vuelve a intentarlo.");
 }
 const local = (puerto: number) => `http://localhost:${puerto}`;
@@ -74,9 +75,9 @@ async function vaciar(url: string) {
 async function abrir() {
   mkdirSync(REGISTROS, { recursive: true });
   try {
-    // Se guarda solo el puerto: lo que diga el archivo nunca lleva a otra dirección.
-    const { puerto } = JSON.parse(readFileSync(ABIERTO, "utf8")) as { puerto: number };
-    if (Number.isInteger(puerto) && puerto >= PUERTO && puerto < PUERTO + 20 && await responde(puerto)) { di("SOREN ya estaba abierto. Lo muestro en el navegador."); navegar(local(puerto)); return; }
+    // El archivo solo elige entre las direcciones propias: nunca lleva a otra.
+    const guardado = (JSON.parse(readFileSync(ABIERTO, "utf8")) as { puerto: number }).puerto, puerto = PUERTOS.find((p) => p === guardado);
+    if (puerto && await responde(puerto)) { di("SOREN ya estaba abierto. Lo muestro en el navegador."); navegar(local(puerto)); return; }
   } catch { /* No estaba abierto. */ }
 
   const ajustes: Ajustes = existsSync(AJUSTES) ? JSON.parse(readFileSync(AJUSTES, "utf8")) as Ajustes : { clave: randomBytes(24).toString("hex"), claveSegundoFactor: randomBytes(32).toString("hex"), preparada: false, portal: null };
