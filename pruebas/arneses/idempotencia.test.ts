@@ -1,4 +1,4 @@
-import { and, eq, sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { nuevaOrg, proyectoAdjudicado } from "../escenario";
 import { bd, cerrarBd } from "@/datos/conexion";

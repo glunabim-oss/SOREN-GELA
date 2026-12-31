@@ -1,0 +1,25 @@
+# Contratos de los módulos
+
+> Generado desde el código con `npm run docs:generar`. No se edita a mano; el control de auditoría detecta si se desvía.
+
+Todo caso de uso que cambia datos o entrega un archivo pasa por `operacion()`, que lo une a su contrato. En las pruebas, un error o evento no declarado hace fallar la operación. Los errores técnicos (`5xx`) pueden ocurrir en cualquiera y no se repiten en cada contrato.
+
+| Módulo | Responsabilidad | Usa | Operaciones |
+|---|---|---|---|
+| [comercial](comercial.md) | Relación con el cliente hasta que acepta un presupuesto: cartera, oportunidades, seguimiento y presupuestos con sus versiones. | `nucleo` | 12 |
+| [adjudicacion](adjudicacion.md) | El paso de Comercial a Operaciones y Finanzas. Es el único lugar donde un presupuesto aprobado se convierte en proyecto, plan y cuotas previstas. | `nucleo`, `comercial`, `trabajos` | 2 |
+| [finanzas](finanzas.md) | Dinero pactado, recibido, repartido y gastado. Ninguna otra parte de SOREN calcula ni guarda importes financieros. | `nucleo` | 11 |
+| [operaciones](operaciones.md) | El proyecto y su plan: estado, fases, tareas, hitos, entregables, equipo y plantillas. | `nucleo` | 14 |
+| [documentos](documentos.md) | Registro, versiones y descarga autorizada de archivos. Es el único módulo interno que usa el adaptador de almacenamiento. | `nucleo`, `comercial` | 4 |
+| [portal](portal.md) | Lo que ve el cliente: publicaciones, accesos y descargas. El lado del cliente es de solo lectura y corre con un usuario de base que no alcanza proyectos ni finanzas. | `nucleo`, `identidad` | 6 |
+| [consistencia](consistencia.md) | Comprueba que los datos de negocio cuadren. Solo lee: informa y nunca corrige. | `nucleo` | 0 |
+| [direccion](direccion.md) | Indicadores, actividad, aprobación de propuestas y búsqueda. Lee todas las áreas y escribe solo propuestas. | `nucleo`, `finanzas`, `operaciones` | 2 |
+| [elementos](elementos.md) | Conversación e historial, comunes a cualquier registro. | `nucleo`, `comercial`, `finanzas`, `operaciones`, `direccion` | 1 |
+| [idempotencia](idempotencia.md) | Garantiza que una escritura repetida de la API devuelva la primera respuesta. | `nucleo` | 0 |
+| [identidad](identidad.md) | Cuentas, claves, sesiones, credenciales de servicio y límite de intentos. | `nucleo` | 6 |
+| [incidentes](incidentes.md) | Registro de fallos técnicos y latido de los procesos. | Ninguno | 0 |
+| [migracion](migracion.md) | Carga de registros de Monday a revisión y su conciliación. Nunca escribe en Monday. | `nucleo`, `adjudicacion` | 2 |
+| [nucleo](nucleo.md) | Actor, autorización, validación, auditoría y paginación. No contiene reglas de un área. | Ninguno | 0 |
+| [soporte](soporte.md) | Estado de la plataforma, supervisión, alertas técnicas y paquete de diagnóstico. | `nucleo`, `consistencia` | 2 |
+| [tableros](tableros.md) | Traduce la edición de una celda al caso de uso que corresponde. No tiene reglas ni escribe datos. | `nucleo`, `comercial`, `finanzas`, `operaciones` | 0 |
+| [trabajos](trabajos.md) | Cola de trabajos en segundo plano y alertas de negocio. | `nucleo`, `identidad`, `incidentes`, `soporte` | 2 |

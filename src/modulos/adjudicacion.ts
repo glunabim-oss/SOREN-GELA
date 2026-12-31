@@ -116,3 +116,9 @@ export const planificarProyecto = operacion("adjudicacion.planificarProyecto", a
     await auditar(a, { accion: "proyecto.plantilla", entidad: "proyecto", entidadId: id, proyectoId: id, resumen: `Aplicó una plantilla de trabajo a ${p!.codigo}` });
   });
 });
+/** Proyecto nacido de una oportunidad, para enlazarlo desde Comercial. No abre su ficha: eso exige el permiso de proyectos. */
+export async function proyectoDeOportunidad(a: Actor, oportunidadId: string) {
+  exigir(a, "comercial.leer");
+  const [p] = await bd().select({ id: t.proyectos.id, codigo: t.proyectos.codigo, nombre: t.proyectos.nombre }).from(t.proyectos).where(and(eq(t.proyectos.oportunidadId, oportunidadId), eq(t.proyectos.organizacionId, a.organizacionId)));
+  return p ?? null;
+}

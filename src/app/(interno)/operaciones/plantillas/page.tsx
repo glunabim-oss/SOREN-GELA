@@ -1,6 +1,5 @@
-import type { FasePlantilla } from "@/datos/esquema";
 import { puede } from "@/modulos/nucleo";
-import { listarPlantillas } from "@/modulos/operaciones";
+import { listarPlantillas, type FasePlantilla } from "@/modulos/operaciones";
 import { Encabezado, Vacio } from "@/ui/base";
 import { Campo, Dialogo, Formulario } from "@/ui/cliente";
 import { publicarPlantilla } from "@/web/acciones/operaciones";

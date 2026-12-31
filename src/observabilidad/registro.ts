@@ -23,7 +23,7 @@ export function sanear(v: unknown, profundidad = 0): unknown {
   if (typeof v === "string") { const s = PATRONES.reduce((x, [p, r]) => x.replace(p, r), v); return s.length > 500 ? `${s.slice(0, 500)}…` : s; }
   if (v === null || typeof v !== "object") return typeof v === "bigint" ? v.toString() : v;
   if (v instanceof Date) return v.toISOString();
-  if (profundidad > 4) return "[…]";
+  if (profundidad > 7) return "[…]";
   if (Array.isArray(v)) return v.slice(0, 50).map((x) => sanear(x, profundidad + 1));
   return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, CLAVE_SENSIBLE.test(k) && typeof x !== "boolean" ? "[omitido]" : sanear(x, profundidad + 1)]));
 }

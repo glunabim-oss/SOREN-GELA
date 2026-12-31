@@ -318,6 +318,7 @@ export const revisarEntregable = operacion("operaciones.revisarEntregable", asyn
 
 /* ---------- Plantillas ---------- */
 const zContenido = z.array(z.object({ nombre: zTexto(120), tareas: z.array(z.object({ titulo: zTexto(300), dias: z.number().int().min(0).max(365).optional(), entregable: z.boolean().optional(), subtareas: z.array(zTexto(300)).optional() })).max(200) })).min(1).max(40);
+export type { FasePlantilla } from "@/datos/esquema";
 export async function listarPlantillas(a: Actor) {
   exigir(a, "proyectos.leer");
   return filas<{ id: string; nombre: string; descripcion: string | null; version_id: string; version: number; notas: string | null; contenido: t.FasePlantilla[]; proyectos: number }>(sql`

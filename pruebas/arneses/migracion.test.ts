@@ -1,15 +1,11 @@
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, describe, expect, it } from "vitest";
 import { nuevaOrg } from "../escenario";
 import { cerrarBd } from "@/datos/conexion";
 import * as com from "@/modulos/comercial";
 import { conciliar, importar, informeConciliacion } from "@/modulos/migracion";
-import type { Actor } from "@/modulos/nucleo";
 import * as ops from "@/modulos/operaciones";
 
 /** Protege: la correspondencia con Monday y la conciliación manual. Usa archivos sintéticos y nunca se conecta a Monday. */
-let e: Awaited<ReturnType<typeof nuevaOrg>>;
-let admin: Actor;
-beforeAll(async () => { e = await nuevaOrg(); admin = e.admin; });
 afterAll(cerrarBd);
 
 describe("migración", () => {

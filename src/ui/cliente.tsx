@@ -3,7 +3,8 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { createContext, useCallback, useContext, useEffect, useId, useRef, useState, useTransition, type ReactNode } from "react";
 import { Dibujo } from "@/ui/marca";
-import { aTexto, aUnidades, formatear, leerNumeroLocal, repartir, sumaPorcentajes, type Moneda } from "@/dominio/dinero";
+import { calcularPresupuesto, planificarCuotas } from "@/dominio/cuotas";
+import { aTexto, formatear, leerNumeroLocal, sumaPorcentajes, type Moneda } from "@/dominio/dinero";
 import type { Resultado } from "@/web/ejecutar";
 
 type Accion = (f: FormData) => Promise<Resultado>;
@@ -179,13 +180,11 @@ export function EditorPresupuesto({ inicial }: { inicial: { moneda: Moneda; neto
   const errores = useContext(CtxErrores);
   const cambiar = (clave: number, c: Partial<Hito>) => setHitos((l) => l.map((h) => (h.clave === clave ? { ...h, ...c } : h)));
   const puntos = hitos.map((h) => leer(h.porcentaje));
-  let montos: bigint[] | null = null, totales: { impuesto: bigint; total: bigint } | null = null;
+  // Vista previa con las mismas funciones que usa el servidor al guardar; el importe que vale es el del servidor.
+  let montos: string[] | null = null, totales: { impuesto: string; total: string } | null = null;
   try {
-    const base = aUnidades(leer(neto)!); const paso = moneda === "CLP" ? 10_000n : moneda === "USD" ? 100n : 1n;
-    const impuesto = ((base * aUnidades(leer(imp)!) * 2n + 1_000_000n * paso) / (2_000_000n * paso)) * paso;
-    totales = { impuesto, total: base + impuesto };
-    const [a, b] = [repartir(base, puntos as string[], moneda), repartir(impuesto, puntos as string[], moneda)];
-    montos = a.map((x, i) => x + b[i]!);
+    const t = calcularPresupuesto(leer(neto)!, leer(imp)!, moneda); totales = t;
+    montos = planificarCuotas({ ...t, moneda }, hitos.map((h, i) => ({ numero: i + 1, descripcion: h.descripcion, porcentaje: puntos[i]! }))).map((c) => c.total);
   } catch { /* incompleto mientras se escribe */ }
   const id = useId();
   const campo = (k: string, e: string, el: ReactNode) => <div className="campo"><label htmlFor={`${id}-${k}`}>{e}</label>{el}{errores[k] && <span className="error">{errores[k]}</span>}</div>;

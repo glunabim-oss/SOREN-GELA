@@ -253,3 +253,9 @@ export const aprobarPresupuesto = operacion("comercial.aprobarPresupuesto", asyn
   });
 });
 export { moverOportunidad };
+/** Impuesto con que parte un presupuesto nuevo, en puntos porcentuales. */
+export async function impuestoPredeterminado(a: Actor) {
+  exigir(a, "comercial.leer");
+  const [o] = await bd().select({ p: t.organizaciones.impuestoPuntos }).from(t.organizaciones).where(eq(t.organizaciones.id, a.organizacionId));
+  return o!.p;
+}
