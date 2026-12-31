@@ -1,6 +1,6 @@
 {
   "name": "soren",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "private": true,
   "description": "SOREN · Intelligent Workspace. Sistema de gestión empresarial de GELA.",
   "engines": {

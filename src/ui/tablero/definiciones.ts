@@ -98,7 +98,7 @@ export async function tableroProyectos(a: Actor, f: { estado?: string; atrasados
   const dias = (desde: string, hasta: string) => Math.round((Date.parse(hasta) - Date.parse(desde)) / 86_400_000);
   return conPropias(a, "proyecto", edita, {
     id: "proyectos", editor: "proyectos", columnaNombre: "Proyecto", columnaGrupo: "estado", panel: true, busqueda: f.q, aviso: avisoTope(r),
-    filtro: estado || f.atrasados ? { t: [estado && etiqueta(estado), f.atrasados && "con tareas atrasadas"].filter(Boolean).join(", "), quitar: "/operaciones" } : undefined,
+    filtro: estado || f.atrasados ? { t: [estado && etiqueta(estado), f.atrasados && "con tareas atrasadas"].filter(Boolean).join(", "), quitar: "/operaciones/proyectos" } : undefined,
     kanban: "estado", calendario: "terminoPrevisto", tarjeta: ["cliente", "faseId", "avance", "responsableId", "terminoPrevisto"],
     grupos: grupos(claves(PROYECTO), { terminado: "Terminados", congelado: "Congelados", cancelado: "Cancelados" }),
     vacio: { t: "Aún no hay proyectos", d: "Un proyecto nace al adjudicar un presupuesto aprobado, o al conciliar un registro importado." },

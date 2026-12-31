@@ -3,7 +3,6 @@ import Link from "next/link";
 import { unstable_isUnrecognizedActionError as accionDeOtraVersion, usePathname, useRouter } from "next/navigation";
 import { createContext, useCallback, useContext, useEffect, useId, useRef, useState, useSyncExternalStore, useTransition, type ReactNode } from "react";
 import { type Borrador, claveDe, guardar as guardarBorrador, leerCampos, olvidar, pendiente, reponer } from "@/ui/borrador";
-import { Dibujo } from "@/ui/marca";
 import { useInstalada } from "@/ui/version";
 import { calcularPresupuesto, planificarCuotas } from "@/dominio/cuotas";
 import { aTexto, formatear, leerNumeroLocal, sumaPorcentajes, type Moneda } from "@/dominio/dinero";
@@ -27,40 +26,6 @@ export function Avisos({ children }: { children: ReactNode }) {
 export const useAvisar = () => useContext(CtxAvisos);
 
 /* ---------- Navegación ---------- */
-export interface Enlace { ruta: string; texto: string; panel?: boolean; hijos?: Enlace[] }
-const Signo = ({ panel }: { panel?: boolean }) => <svg className="signo" viewBox="0 0 16 16" aria-hidden="true">{panel ? <path d="M3 13V8M8 13V3M13 13V6" /> : <path d="M2.500 3.500h11v9h-11zM2.500 6.500h11M6.500 6.500v6" />}</svg>;
-const CARPETAS = [["en_desarrollo", "En desarrollo"], ["congelado", "Congelados"], ["terminado", "Terminados"]] as const;
-/** Áreas con sus tableros y, bajo Operaciones, una carpeta por estado con el tablero de cada proyecto. */
-export function Navegacion({ enlaces, proyectos, pie }: { enlaces: Enlace[]; proyectos: { id: string; codigo: string; nombre: string; estado: string }[]; pie: ReactNode }) {
-  const ruta = usePathname();
-  const [abierto, setAbierto] = useState(false);
-  const [estado, setEstado] = useState<{ contraida?: boolean; cerradas: string[] }>({ cerradas: ["/configuracion", "congelado", "terminado"] });
-  useEffect(() => setAbierto(false), [ruta]);
-  useEffect(() => { try { const v = localStorage.getItem("soren:lateral"); if (v) setEstado(JSON.parse(v)); } catch { /* sin preferencias */ } }, []);
-  const guardar = (n: typeof estado) => { setEstado(n); try { localStorage.setItem("soren:lateral", JSON.stringify(n)); } catch { /* almacenamiento bloqueado */ } };
-  const alternar = (id: string) => guardar({ ...estado, cerradas: estado.cerradas.includes(id) ? estado.cerradas.filter((x) => x !== id) : [...estado.cerradas, id] });
-  useEffect(() => {
-    if (!abierto) return;
-    const f = (e: KeyboardEvent) => e.key === "Escape" && setAbierto(false);
-    addEventListener("keydown", f);
-    return () => removeEventListener("keydown", f);
-  }, [abierto]);
-  const aqui = (r: string) => (ruta === r ? "page" as const : undefined);
-  return <>
-    <aside className="lateral" id="navegacion" data-abierto={abierto} data-contraida={!!estado.contraida}>
-      <button type="button" className="contraer" aria-expanded={!estado.contraida} aria-label={estado.contraida ? "Mostrar los tableros" : "Contraer los tableros"} title={estado.contraida ? "Mostrar los tableros" : "Contraer los tableros"} onClick={() => guardar({ ...estado, contraida: !estado.contraida })}>‹</button>
-      <nav className="nav" aria-label="Principal"><ul>{enlaces.map((e) => { const cerrada = estado.cerradas.includes(e.ruta); return <li key={e.ruta}>
-        {e.hijos ? <button type="button" className="area" aria-expanded={!cerrada} onClick={() => alternar(e.ruta)}><Dibujo de={e.ruta} /><span>{e.texto}</span><i aria-hidden="true">›</i></button>
-          : <Link className="area" href={e.ruta} aria-current={aqui(e.ruta)}><Dibujo de={e.ruta} /><span>{e.texto}</span></Link>}
-        {e.hijos && !cerrada && <ul>{e.hijos.map((h) => <li key={h.ruta}><Link href={h.ruta} aria-current={aqui(h.ruta)}><Signo panel={h.panel} /><span>{h.texto}</span></Link></li>)}
-          {e.ruta === "/operaciones" && CARPETAS.map(([c, t]) => { const l = proyectos.filter((p) => p.estado === c), ver = !estado.cerradas.includes(c); return l.length > 0 && <li key={c}><button type="button" className="carpeta" aria-expanded={ver} onClick={() => alternar(c)}><i aria-hidden="true">›</i><span>{t}</span><small>{l.length}</small></button>
-            {ver && <ul>{l.map((p) => { const r = `/proyectos/${p.id}`; return <li key={p.id}><Link href={r} aria-current={ruta === r || ruta.startsWith(`${r}/`) ? "page" : undefined} title={`${p.codigo} · ${p.nombre}`}><Signo /><span>{p.codigo} · {p.nombre}</span></Link></li>; })}</ul>}</li>; })}</ul>}
-      </li>; })}</ul></nav>
-      <div className="lateral-pie">{pie}</div>
-    </aside>
-    <button type="button" className="boton principal menu-boton" aria-expanded={abierto} aria-controls="navegacion" onClick={() => setAbierto(!abierto)}>{abierto ? "Cerrar menú" : "Menú"}</button>
-  </>;
-}
 export function Pestanas({ base, items }: { base: string; items: { ruta: string; texto: string }[] }) {
   const ruta = usePathname();
   const nav = useRef<HTMLElement>(null);
