@@ -1,0 +1,1 @@
+export default function Cargando() { return <div className="pila" role="status"><span className="oculto">Cargando</span><div className="cargando" style={{ height: 44, width: "min(420px, 70%)" }} /><div className="cargando" /></div>; }
