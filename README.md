@@ -4,7 +4,13 @@ Intelligent Workspace: el sistema de gestión empresarial de GELA. Reúne Comerc
 
 Es una primera entrega. Lo terminado y lo pendiente está en [docs/estado.md](docs/estado.md). Monday sigue siendo la fuente oficial.
 
-## Ejecutar en tu equipo
+## Verlo en tu computador
+
+En Windows 10 u 11 no hay que instalar nada: descarga `SOREN-…-windows.zip` desde [la última versión](https://github.com/glunabim-oss/SOREN-GELA/releases/latest), extráelo completo y abre `INICIAR_SOREN` con doble clic. Trae datos de demostración, y lo que cambies queda guardado solo en ese equipo, en `%LOCALAPPDATA%\GELA\SOREN`.
+
+El ZIP lo arma `node scripts/paquete-local.mjs windows` después de `npm run build`. Incluye Node.js y PostgreSQL portátiles, con versión y huella fijas en `local/fuentes.json`. No es la forma de instalar SOREN en un servidor.
+
+## Desarrollarlo
 
 Necesitas Node.js 22 y Docker (o un PostgreSQL 16 propio con un usuario que pueda crear bases y usuarios).
 

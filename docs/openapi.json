@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "SOREN API",
-    "version": "0.6.0",
+    "version": "0.7.0",
     "description": "Mismos casos de uso y reglas que la interfaz. Los alcances de un servicio excluyen aprobar, adjudicar, registrar cobros, liquidar, publicar y administrar."
   },
   "servers": [

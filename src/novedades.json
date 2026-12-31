@@ -1,5 +1,12 @@
 [
   {
+    "version": "0.7.0",
+    "tipo": "menor",
+    "novedades": [
+      "SOREN se abre en tu computador con doble clic, sin instalar nada: descarga el ZIP de Windows, extráelo y abre INICIAR_SOREN"
+    ]
+  },
+  {
     "version": "0.6.0",
     "tipo": "menor",
     "novedades": [
