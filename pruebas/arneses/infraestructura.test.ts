@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { sql } from "drizzle-orm";
 import pg from "pg";
@@ -117,6 +118,9 @@ describe("cada proceso puede hacer todo su trabajo con su propio usuario", () =>
     expect(await intentar("respaldo", "select count(*) from cobros")).toBe("permitido");
     expect(await intentar("respaldo", "insert into respaldos (tipo, correcto) values ('respaldo', true)")).toBe("permitido");
     expect(await intentar("respaldo", "delete from respaldos")).toBe("denegado");
+    // La copia real: pg_dump también lee secuencias y el historial de migraciones.
+    const url = Object.assign(new URL(process.env.DATABASE_URL!), { username: `${PREFIJO_ROLES}_respaldo`, password: "prueba" });
+    expect(execFileSync("pg_dump", ["-Fc", url.href]).length).toBeGreaterThan(10_000);
   });
 });
 it("una conexión rechazada se informa como base no disponible, sin mostrar la dirección", async () => {

@@ -62,7 +62,7 @@ export async function aplicarRoles(cliente: pg.Client, prefijo = process.env.ROL
       await cliente.query(`REVOKE ALL ON ALL TABLES IN SCHEMA public FROM ${rol}; REVOKE ALL ON ALL FUNCTIONS IN SCHEMA public FROM ${rol}; GRANT USAGE ON SCHEMA public TO ${rol}`);
       for (const [tabla, p] of Object.entries(TABLAS)) if (p[r]) await cliente.query(`GRANT ${interpretarPrivilegios(p[r]!).join(", ")} ON public.${pg.escapeIdentifier(tabla)} TO ${rol}`);
       // Copiar la base exige leerla completa, incluido el historial de migraciones; no puede modificar nada más que su propio registro.
-      if (r === "respaldo") await cliente.query(`GRANT SELECT ON ALL TABLES IN SCHEMA public TO ${rol}; GRANT USAGE ON SCHEMA drizzle TO ${rol}; GRANT SELECT ON ALL TABLES IN SCHEMA drizzle TO ${rol}; GRANT SELECT ON ALL SEQUENCES IN SCHEMA drizzle TO ${rol}`);
+      if (r === "respaldo") await cliente.query(`GRANT SELECT ON ALL TABLES IN SCHEMA public TO ${rol}; GRANT SELECT ON ALL SEQUENCES IN SCHEMA public TO ${rol}; GRANT USAGE ON SCHEMA drizzle TO ${rol}; GRANT SELECT ON ALL TABLES IN SCHEMA drizzle TO ${rol}; GRANT SELECT ON ALL SEQUENCES IN SCHEMA drizzle TO ${rol}`);
       else for (const f of FUNCIONES) await cliente.query(`GRANT EXECUTE ON FUNCTION public.${f} TO ${rol}`);
     }
     await cliente.query("commit");

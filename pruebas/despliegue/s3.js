@@ -1,0 +1,5 @@
+// S3 de prueba: distingue la credencial de gestión (todo) de la del portal (solo leer) y anota lo que pide cada una.
+const o=new Map(),log={};require('http').createServer((q,r)=>{const k=(q.headers.authorization||'').match(/Credential=([^/]+)/)?.[1]||'nadie';if(q.url==='/log'){return r.end(JSON.stringify(log))}
+if(q.url==='/apagar'){global.off=!global.off;return r.end(String(global.off))} if(global.off){r.statusCode=503;return r.end()}
+const m=q.method,p=q.url.split('?')[0];const puede=k==='GESTION'||(k==='PORTAL'&&['GET','HEAD'].includes(m));(log[k+' '+m+' '+(puede?'si':'NO')]??=0);log[k+' '+m+' '+(puede?'si':'NO')]++;if(!puede){r.statusCode=403;q.resume();return r.end('<Error><Code>AccessDenied</Code></Error>')}
+if(m==='PUT'){const c=[];q.on('data',x=>c.push(x));q.on('end',()=>{o.set(p,Buffer.concat(c));r.setHeader('ETag','"x"');r.end()})}else if(m==='GET'){if(!o.has(p)){r.statusCode=404;return r.end('<Error><Code>NoSuchKey</Code></Error>')}r.end(o.get(p))}else if(m==='DELETE'){o.delete(p);r.statusCode=204;r.end()}else{r.end()}}).listen(9000);
