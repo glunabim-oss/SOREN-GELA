@@ -1,0 +1,21 @@
+SOREN en tu computador
+======================
+
+1. Extrae el ZIP completo: clic derecho, «Extraer todo».
+2. Abre INICIAR_SOREN con doble clic.
+   Si Windows muestra un aviso azul, elige «Más información» y «Ejecutar de todas formas».
+3. Espera. La primera vez tarda cerca de un minuto y después unos segundos. Se abre solo en el navegador.
+
+Correo: administrador@demo.test
+Clave:  demostracion-soren
+
+- Funciona en Windows 10 y 11 de 64 bits. No hay que instalar nada antes ni tener internet.
+- Los proyectos, clientes y montos son inventados. Puedes cambiar y crear lo que quieras para probar.
+- Lo que cambies se guarda solo en este computador y sigue ahí al volver a abrirlo.
+- Deja abierta la ventana negra mientras lo uses. Para cerrar SOREN, ciérrala.
+
+Versión nueva: extrae el ZIP nuevo y ábrelo igual. Conserva lo que hayas guardado.
+
+Para borrarlo todo: cierra SOREN, pulsa Windows + R, escribe %LOCALAPPDATA%\GELA y borra la carpeta SOREN.
+
+Incluye Node.js (MIT) y PostgreSQL (licencia PostgreSQL). Sus licencias están en la carpeta del programa.

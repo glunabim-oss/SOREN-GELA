@@ -77,6 +77,39 @@ jobs:
       - run: docker load --input "$RUNNER_TEMP/imagen.tar.gz" && ./pruebas/despliegue/${{ matrix.arnes }}
         env: { SOREN_IMAGEN: "soren:candidata" }
 
+  # El ZIP para abrir SOREN en un computador con doble clic, sin instalar nada.
+  paquete:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci && npm run build && node scripts/paquete-local.mjs windows paquete
+        env: { SOREN_REVISION: "${{ github.sha }}" }
+      - uses: actions/upload-artifact@v4
+        with: { name: paquete-windows, path: paquete/*.zip, retention-days: 14, compression-level: 0, overwrite: true }
+
+  # Lo abre en un Windows de verdad: primera vez, cortes, reapertura y uso en el navegador.
+  windows:
+    needs: paquete
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: actions/download-artifact@v4
+        with: { name: paquete-windows, path: "${{ runner.temp }}/zip" }
+      - shell: pwsh
+        run: |
+          Expand-Archive (Get-Item "$env:RUNNER_TEMP/zip/*.zip") "$env:RUNNER_TEMP/Descargas de María"
+          npm install --no-save --no-package-lock --prefix "$env:RUNNER_TEMP/nav" playwright-core@1.63.0
+          $env:SOREN_PLAYWRIGHT = "file:///$($env:RUNNER_TEMP -replace '\\','/')/nav/node_modules/playwright-core/index.mjs"
+          node pruebas/local/iniciador.mjs (Get-Item "$env:RUNNER_TEMP/Descargas de María/SOREN-*").FullName "$env:RUNNER_TEMP/obra"
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: pantallas-windows, path: "${{ runner.temp }}/obra/*.png", retention-days: 7, if-no-files-found: ignore }
+
   codeql:
     permissions: { contents: read, security-events: write, actions: read }
     uses: ./.github/workflows/codeql.yml
@@ -84,7 +117,7 @@ jobs:
   # Publicar no instala nada: deja la imagen y su manifiesto disponibles. Cada servidor decide cuándo los toma.
   # Solo desde main y con todas las comprobaciones en verde. Un cambio que no llega al servidor no genera otra versión.
   publicar:
-    needs: [pruebas, auditoria, imagen, despliegue, codeql]
+    needs: [pruebas, auditoria, imagen, despliegue, windows, codeql]
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions: { contents: write, packages: write }
@@ -101,6 +134,9 @@ jobs:
         uses: actions/download-artifact@v4
         with: { name: imagen, path: "${{ runner.temp }}" }
       - if: steps.entrega.outputs.publicar == 'true'
+        uses: actions/download-artifact@v4
+        with: { name: paquete-windows, path: "${{ runner.temp }}/paquete" }
+      - if: steps.entrega.outputs.publicar == 'true'
         env: { VERSION: "${{ steps.entrega.outputs.version }}" }
         run: |
           docker load --input "$RUNNER_TEMP/imagen.tar.gz"
@@ -111,4 +147,4 @@ jobs:
           # Un intento anterior pudo quedar a medias, sin publicarse.
           [ -z "$borrador" ] || gh release delete "v$VERSION" --yes
           { jq -r '.novedades[] | "- " + .' manifiesto.json; echo; jq -r '"Imagen: `\(.imagen)@\(.digest)`"' manifiesto.json; } > notas.md
-          gh release create "v$VERSION" manifiesto.json --target "$GITHUB_SHA" --title "SOREN $VERSION" --notes-file notas.md
+          gh release create "v$VERSION" manifiesto.json "$RUNNER_TEMP/paquete/SOREN-$VERSION-windows.zip" --target "$GITHUB_SHA" --title "SOREN $VERSION" --notes-file notas.md
