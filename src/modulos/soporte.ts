@@ -128,7 +128,7 @@ export async function evaluarAlertasTecnicas(actuales?: Condicion[]) {
   });
   if ((abiertas.length || cerradas.length) && hayCanal()) {
     const linea = (x: { clave: string; mensaje: string }) => { const d = ALERTAS_TECNICAS[x.clave as ClaveAlerta]; return `[${d.severidad}] ${d.titulo}. ${x.mensaje}. Procedimiento: ${d.procedimiento}`; };
-    await avisar([`SOREN (${instalacion.ambiente}, ${instalacion.version})`, ...abiertas.map(linea), ...cerradas.map((x) => `[recuperada] ${ALERTAS_TECNICAS[x.clave as ClaveAlerta]?.titulo ?? x.clave}`)].join("\n"));
+    await avisar([`SOREN (${instalacion.ambiente})`, ...abiertas.map(linea), ...cerradas.map((x) => `[recuperada] ${ALERTAS_TECNICAS[x.clave as ClaveAlerta]?.titulo ?? x.clave}`)].join("\n"));
     if (abiertas.length) await bd().update(t.alertasTecnicas).set({ avisadaEn: new Date() }).where(sql`${t.alertasTecnicas.id} in (${sql.join(abiertas.map((x) => sql`${x.id}::uuid`), sql`, `)})`);
   }
   return { nuevas: abiertas.length, recuperadas: cerradas.length };
