@@ -31,6 +31,12 @@ export function validar<S extends z.ZodType>(esquema: S, datos: unknown): z.outp
   throw new ErrorValidacion(campos);
 }
 
+/** Valida solo los campos presentes: editar una celda no reescribe el resto de la fila con datos quizá antiguos. */
+export function validarParcial<S extends z.ZodObject>(esquema: S, datos: unknown): Partial<z.output<S>> {
+  const r = validar(esquema.partial(), datos) as Record<string, unknown>;
+  return Object.fromEntries(Object.keys((datos ?? {}) as object).filter((k) => k in r).map((k) => [k, r[k]])) as Partial<z.output<S>>;
+}
+
 /* Piezas de validación compartidas */
 export const zId = z.uuid("Selecciona un valor de la lista.");
 export const zTexto = (max = 200) => z.string().trim().min(1, "Este campo es obligatorio.").max(max);

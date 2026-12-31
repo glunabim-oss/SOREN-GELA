@@ -7,7 +7,7 @@ import { aTexto, aUnidades, clpAUf, formatear, importe, proporcion, repartir, su
 import { ErrorConflicto, ErrorNegocio, ErrorNoEncontrado, ErrorValidacion } from "@/dominio/errores";
 import { claves, etiqueta, exigirTransicion, GASTO } from "@/dominio/estados";
 import { hoy } from "@/dominio/fechas";
-import { type Actor, auditar, contiene, exigir, exigirProyecto, filas, paginar, usuarioId, validar, zFecha, zFechaOpcional, zId, zIdOpcional, zImporte, zMoneda, zPuntos, zTexto, zTextoOpcional } from "./nucleo";
+import { type Actor, auditar, contiene, diferencias, exigir, exigirProyecto, filas, paginar, usuarioId, validar, validarParcial, zFecha, zFechaOpcional, zId, zIdOpcional, zImporte, zMoneda, zPuntos, zTexto, zTextoOpcional } from "./nucleo";
 
 /* ---------- Cuotas ---------- */
 interface FilaCuotaBd { id: string; numero: number; descripcion: string; porcentaje: string | null; moneda: Moneda; neto_pactado: string; impuesto_pactado: string; total_pactado: string; cobrado: string; fecha_prevista: string | null; anulada_en: Date | null; proyecto_id: string; codigo: string; proyecto: string; cliente: string; cliente_id: string }
@@ -218,11 +218,11 @@ export async function pagarParticipante(a: Actor, parteId: string, entrada: unkn
     await auditar(a, { accion: "liquidacion.pagar", entidad: "liquidacion", entidadId: parteId, proyectoId: x.proyecto_id, resumen: `Liquidó ${formatear(monto, x.moneda)} a ${x.participante}`, cambios: { fecha: d.fecha, referencia: d.referencia } });
   }).catch((e) => { if (restriccionViolada(e) === "liquidacion_pagos_referencia") throw new ErrorConflicto("Esa referencia ya fue registrada para este participante.", { referencia: "Ya registrada." }); throw e; });
 }
-export interface FilaParte { id: string; participante: string; porcentaje: string; corresponde: string; liquidado: string; moneda: Moneda; base_neta: string; proyecto_id: string; codigo: string; cuota: number; fecha_cobro: string; acuerdo: number }
+export interface FilaParte { id: string; liquidacion_id: string; participante: string; porcentaje: string; corresponde: string; liquidado: string; moneda: Moneda; base_neta: string; proyecto_id: string; codigo: string; cuota: number; fecha_cobro: string; acuerdo: number }
 export async function listarLiquidaciones(a: Actor, f: { proyectoId?: string; participanteId?: string; pendientes?: boolean; pagina?: number; porPagina?: number } = {}) {
   exigir(a, "finanzas.leer");
   return paginar<FilaParte>(sql`
-    select * , count(*) over() as total_filas from (select pa.id, p.nombre as participante, pa.porcentaje, pa.monto_correspondiente as corresponde, coalesce((select sum(monto) from liquidacion_pagos where parte_id = pa.id), 0)::numeric(18,4) as liquidado,
+    select * , count(*) over() as total_filas from (select pa.id, l.id as liquidacion_id, p.nombre as participante, pa.porcentaje, pa.monto_correspondiente as corresponde, coalesce((select sum(monto) from liquidacion_pagos where parte_id = pa.id), 0)::numeric(18,4) as liquidado,
       l.moneda, l.base_neta, pr.id as proyecto_id, pr.codigo, q.numero as cuota, c.fecha::text as fecha_cobro, ac.version as acuerdo
     from liquidacion_partes pa join liquidaciones l on l.id = pa.liquidacion_id join participantes p on p.id = pa.participante_id join proyectos pr on pr.id = l.proyecto_id join cobro_aplicaciones ap on ap.id = l.aplicacion_id join cuotas q on q.id = ap.cuota_id join cobros c on c.id = ap.cobro_id join acuerdos ac on ac.id = l.acuerdo_id
     where l.organizacion_id = ${a.organizacionId} and ${f.proyectoId ? sql`pr.id = ${f.proyectoId}` : sql`true`} and ${f.participanteId ? sql`p.id = ${f.participanteId}` : sql`true`}) x
@@ -243,6 +243,24 @@ export async function crearGasto(a: Actor, entrada: unknown) {
     await auditar(a, { accion: "gasto.crear", entidad: "gasto", entidadId: g!.id, proyectoId: d.proyectoId, resumen: `Registró el gasto "${d.concepto}" por ${formatear(monto, d.moneda)}` });
   });
 }
+export async function leerGasto(a: Actor, id: string) {
+  exigir(a, "finanzas.leer");
+  const [g] = z.uuid().safeParse(id).success ? await bd().select().from(t.gastos).where(and(eq(t.gastos.id, id), eq(t.gastos.organizacionId, a.organizacionId))) : [];
+  if (!g) throw new ErrorNoEncontrado("El gasto");
+  return g;
+}
+/** Solo la descripción y el vencimiento, y mientras no esté pagado ni rechazado. El importe no se corrige: se rechaza y se registra otro. */
+export async function actualizarGasto(a: Actor, id: string, entrada: unknown) {
+  exigir(a, "finanzas.editar");
+  const d = validarParcial(z.object({ concepto: zTexto(200), vence: zFechaOpcional }), entrada);
+  await enTransaccion(async () => {
+    const [g] = await bd().select().from(t.gastos).where(and(eq(t.gastos.id, validar(zId, id)), eq(t.gastos.organizacionId, a.organizacionId))).for("update");
+    if (!g) throw new ErrorNoEncontrado("El gasto");
+    if (g.estado === "pagado" || g.estado === "rechazado") throw new ErrorNegocio(`El gasto está ${etiqueta(g.estado).toLowerCase()}: ya no se modifica.`);
+    await bd().update(t.gastos).set(d).where(eq(t.gastos.id, id));
+    await auditar(a, { accion: "gasto.actualizar", entidad: "gasto", entidadId: id, proyectoId: g.proyectoId, resumen: `Actualizó el gasto "${d.concepto ?? g.concepto}"`, cambios: diferencias(g, d) });
+  });
+}
 export async function cambiarEstadoGasto(a: Actor, id: string, entrada: unknown) {
   exigir(a, "finanzas.editar");
   const d = validar(z.object({ estado: z.enum(claves(GASTO)), fecha: zFechaOpcional, referencia: zTextoOpcional(120) }), entrada);
@@ -258,18 +276,18 @@ export async function cambiarEstadoGasto(a: Actor, id: string, entrada: unknown)
     await auditar(a, { accion: "gasto.estado", entidad: "gasto", entidadId: id, proyectoId: g.proyectoId, resumen: `Pasó "${g.concepto}" a ${etiqueta(d.estado)}`, cambios: { estado: { antes: g.estado, despues: d.estado } } });
   });
 }
-export async function listarGastos(a: Actor, f: { q?: string; tipo?: string; estado?: string; pagina?: number } = {}) {
+export async function listarGastos(a: Actor, f: { q?: string; tipo?: string; estado?: string; pagina?: number; porPagina?: number } = {}) {
   exigir(a, "finanzas.leer");
   return paginar<{ id: string; tipo: string; concepto: string; codigo: string | null; proyecto_id: string | null; participante: string | null; moneda: Moneda; monto: string; fecha: string; vence: string | null; estado: string; pagado_fecha: string | null; pagado_referencia: string | null }>(sql`
     select g.id, g.tipo, g.concepto, p.codigo, g.proyecto_id, pa.nombre as participante, g.moneda, g.monto, g.fecha::text, g.vence::text, g.estado, g.pagado_fecha::text, g.pagado_referencia, count(*) over() as total_filas
     from gastos g left join proyectos p on p.id = g.proyecto_id left join participantes pa on pa.id = g.participante_id where g.organizacion_id = ${a.organizacionId}
-      and ${f.tipo ? sql`g.tipo = ${f.tipo}` : sql`true`} and ${f.estado ? sql`g.estado = ${f.estado}` : sql`true`} and ${contiene(sql`g.concepto`, f.q)} order by g.fecha desc, g.id`, f.pagina);
+      and ${f.tipo ? sql`g.tipo = ${f.tipo}` : sql`true`} and ${f.estado ? sql`g.estado = ${f.estado}` : sql`true`} and ${contiene(sql`g.concepto`, f.q)} order by g.fecha desc, g.id`, f.pagina, f.porPagina);
 }
-export async function flujoCaja(a: Actor, f: { desde: string; hasta: string; origen?: string; pagina?: number }) {
+export async function flujoCaja(a: Actor, f: { desde: string; hasta: string; origen?: string; pagina?: number; porPagina?: number }) {
   exigir(a, "finanzas.leer");
   const donde = sql`fc.organizacion_id = ${a.organizacionId} and fc.fecha between ${f.desde} and ${f.hasta} and ${f.origen ? sql`fc.origen = ${f.origen}` : sql`true`}`;
   const movimientos = await paginar<{ origen: string; id: string; fecha: string; moneda: Moneda; importe: string; detalle: string; referencia: string; codigo: string | null; proyecto_id: string | null }>(sql`
-    select fc.origen, fc.id, fc.fecha::text, fc.moneda, fc.importe, fc.detalle, fc.referencia, p.codigo, fc.proyecto_id, count(*) over() as total_filas from flujo_caja fc left join proyectos p on p.id = fc.proyecto_id where ${donde} order by fc.fecha desc, fc.id`, f.pagina);
+    select fc.origen, fc.id, fc.fecha::text, fc.moneda, fc.importe, fc.detalle, fc.referencia, p.codigo, fc.proyecto_id, count(*) over() as total_filas from flujo_caja fc left join proyectos p on p.id = fc.proyecto_id where ${donde} order by fc.fecha desc, fc.id`, f.pagina, f.porPagina);
   const totales = await filas<{ moneda: Moneda; ingresos: string; egresos: string; neto: string }>(sql`
     select fc.moneda, coalesce(sum(importe) filter (where importe > 0), 0)::numeric(18,4) as ingresos, coalesce(sum(-importe) filter (where importe < 0), 0)::numeric(18,4) as egresos, sum(importe)::numeric(18,4) as neto from flujo_caja fc where ${donde} group by fc.moneda order by fc.moneda`);
   return { movimientos, totales };

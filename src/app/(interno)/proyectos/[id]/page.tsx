@@ -1,26 +1,23 @@
-import Link from "next/link";
 import { hoy } from "@/dominio/fechas";
-import { listarActividad } from "@/modulos/direccion";
 import { listarPersonas, puede } from "@/modulos/nucleo";
-import { equipo, fichaProyecto, planDe } from "@/modulos/operaciones";
-import { Actividad, Estado, Fecha, personas, Seccion } from "@/ui/base";
-import { BotonAccion, Campo, Dialogo, Formulario } from "@/ui/cliente";
-import { agregarMiembro, quitarMiembro } from "@/web/acciones/operaciones";
+import { fichaProyecto, listarPlantillas, planDe } from "@/modulos/operaciones";
+import { uno, type Params } from "@/ui/base";
+import { Campo, Dialogo, Formulario } from "@/ui/cliente";
+import { EnPanel, PanelTarea } from "@/ui/paneles";
+import { tableroPlan } from "@/ui/tablero/definiciones";
+import { Tablero } from "@/ui/tablero/tablero";
+import { CamposTarea } from "@/ui/tareas";
+import { aplicarPlantilla, crearTarea } from "@/web/acciones/operaciones";
 import { exigirSesion, oNoEncontrado } from "@/web/sesion";
-export const metadata = { title: "Proyecto" };
-export default async function Resumen({ params }: { params: Promise<{ id: string }> }) {
+export const metadata = { title: "Plan de trabajo" };
+export default async function Plan({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Params> }) {
   const { actor } = await exigirSesion("proyectos.leer");
-  const { id } = await params;
-  const p = await oNoEncontrado(fichaProyecto(actor, id));
-  const [miembros, plan, actividad, gente] = await Promise.all([equipo(actor, id), planDe(actor, id), listarActividad(actor, { proyectoId: id, porPagina: 6 }), listarPersonas(actor)]);
-  const atender = plan.tareas.filter((t) => !t.padre_id && (t.estado === "bloqueada" || t.estado === "en_curso" || t.estado === "en_revision" || (t.estado === "pendiente" && t.vence && t.vence < hoy()))).slice(0, 8);
-  const hitos = plan.hitos.filter((h) => !h.cumplidoEn).slice(0, 5), edita = puede(actor, "proyectos.editar");
-  return <div className="columnas"><div className="pila-g">
-    <Seccion titulo="En curso y por atender" accion={<Link href={`/proyectos/${id}/plan`}>Abrir plan</Link>}>{atender.length ? <ul className="lista">{atender.map((t) => <li key={t.id}><div className="fila"><span>{t.titulo}</span><Estado v={t.estado} /></div><span className="minimo">{t.responsable ?? "Sin responsable"} · <Fecha v={t.vence} vence /></span></li>)}</ul> : <p className="tenue">No hay tareas en curso ni atrasadas.</p>}</Seccion>
-    <Seccion titulo="Últimos movimientos" accion={<Link href={`/proyectos/${id}/actividad`}>Ver actividad</Link>}><Actividad filas={actividad.filas} /></Seccion>
-  </div><div className="pila-g">
-    <Seccion titulo="Próximos hitos">{hitos.length ? <ul className="lista">{hitos.map((h) => <li key={h.id}><div className="fila"><span>{h.nombre}</span><Fecha v={h.fecha} vence /></div></li>)}</ul> : <p className="tenue">Sin hitos pendientes.</p>}</Seccion>
-    <Seccion titulo="Equipo" accion={edita && <Dialogo boton="Agregar persona" clase="boton chico"><Formulario accion={agregarMiembro.bind(null, id)} enviar="Agregar"><Campo nombre="usuarioId" etiqueta="Persona" tipo="select" vacio="Elige una persona" opciones={personas(gente)} /><Campo nombre="funcion" etiqueta="Función" placeholder="Ej.: modelación BIM" /></Formulario></Dialogo>}>{miembros.length ? <ul className="lista">{miembros.map((m) => <li key={m.id}><div className="fila"><span>{m.nombre}{m.funcion && <span className="tenue"> · {m.funcion}</span>}</span>{edita && <BotonAccion clase="boton chico texto" accion={quitarMiembro.bind(null, id, m.id)}>Quitar</BotonAccion>}</div></li>)}</ul> : <p className="tenue">Sin equipo asignado. Quienes tienen el rol Colaborador solo ven los proyectos donde participan.</p>}</Seccion>
-    <Seccion titulo="Plazos"><dl className="datos"><dt>Inicio</dt><dd><Fecha v={p.inicio} /></dd><dt>Término previsto</dt><dd><Fecha v={p.terminoPrevisto} vence={p.estado === "en_desarrollo"} /></dd>{p.cerradoEn && <><dt>Cierre</dt><dd><Fecha v={p.cerradoEn} /></dd></>}<dt>Responsable</dt><dd>{p.responsable ?? "Sin asignar"}</dd></dl></Seccion>
-  </div></div>;
+  const { id } = await params, q = await searchParams, p = await oNoEncontrado(fichaProyecto(actor, id));
+  const [datos, { fases, tareas }, gente] = await Promise.all([tableroPlan(actor, p), planDe(actor, id), listarPersonas(actor)]);
+  const abierto = p.estado === "en_desarrollo" || p.estado === "congelado", principales = tareas.filter((t) => !t.padre_id);
+  const plantillas = abierto && puede(actor, "proyectos.editar") && !fases.length ? await listarPlantillas(actor) : [];
+  return <><Tablero key={id} datos={datos} nuevo={abierto && puede(actor, "tareas.editar") && <>
+      <Dialogo boton="Nueva tarea" clase="boton principal"><Formulario accion={crearTarea.bind(null, id)} enviar="Crear tarea"><CamposTarea gente={gente} fases={fases} otras={principales} padres={principales} faseInicial={p.faseActualId} /></Formulario></Dialogo>
+      {plantillas.length > 0 && <Dialogo boton="Aplicar plantilla"><Formulario accion={aplicarPlantilla.bind(null, id)} enviar="Crear plan"><Campo nombre="plantillaVersionId" etiqueta="Plantilla" tipo="select" opciones={plantillas.map((x) => ({ v: x.version_id, t: `${x.nombre} v${x.version}` }))} /><Campo nombre="inicio" etiqueta="Fecha de inicio" tipo="date" valor={p.inicio ?? hoy()} ayuda="Los vencimientos se calculan desde esta fecha." /></Formulario></Dialogo>}</>} />
+    <EnPanel id={uno(q, "elemento")} de={(t) => <PanelTarea actor={actor} id={t} />} /></>;
 }

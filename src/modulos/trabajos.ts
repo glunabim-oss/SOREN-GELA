@@ -88,13 +88,13 @@ export async function evaluarAlertas(organizacionId: string): Promise<string> {
     select 'cuota:' || q.id as clave, 'finanzas.leer' as permiso, 'alta' as gravedad, 'Cuota ' || q.numero || ' de ' || p.codigo || ' vencida sin cobro completo' as mensaje, '/proyectos/' || p.id || '/finanzas' as enlace, p.id as proyecto_id
       from cuotas_situacion q join proyectos p on p.id = q.proyecto_id where q.organizacion_id = ${organizacionId} and q.anulada_en is null and q.cobrado < q.total_pactado and q.fecha_prevista < ${f}
     union all
-    select 'presupuesto:' || pr.id, 'comercial.leer', case when pr.vigente_hasta < ${f} then 'alta' else 'media' end, 'Presupuesto v' || pr.version || ' de ' || o.nombre || case when pr.vigente_hasta < ${f} then ' venció' else ' vence pronto' end, '/comercial/oportunidades/' || o.id, null
+    select 'presupuesto:' || pr.id, 'comercial.leer', case when pr.vigente_hasta < ${f} then 'alta' else 'media' end, 'Presupuesto v' || pr.version || ' de ' || o.nombre || case when pr.vigente_hasta < ${f} then ' venció' else ' vence pronto' end, '/comercial/oportunidades?elemento=' || o.id, null
       from presupuestos pr join oportunidades o on o.id = pr.oportunidad_id where pr.organizacion_id = ${organizacionId} and pr.estado = 'enviado' and o.estado not in ('ganada','perdida') and pr.vigente_hasta <= ${sumarDias(f, 7)}
     union all
-    select 'tareas:' || p.id, 'proyectos.leer', 'media', count(*) || case when count(*) = 1 then ' tarea atrasada en ' else ' tareas atrasadas en ' end || p.codigo, '/proyectos/' || p.id || '/plan', p.id
+    select 'tareas:' || p.id, 'proyectos.leer', 'media', count(*) || case when count(*) = 1 then ' tarea atrasada en ' else ' tareas atrasadas en ' end || p.codigo, '/proyectos/' || p.id, p.id
       from tareas ta join proyectos p on p.id = ta.proyecto_id where ta.organizacion_id = ${organizacionId} and p.estado = 'en_desarrollo' and ta.estado not in ('completada','cancelada') and ta.vence < ${f} group by p.id
     union all
-    select 'gasto:' || g.id, 'finanzas.leer', case when g.vence < ${f} then 'alta' else 'media' end, g.concepto || case when g.vence < ${f} then ' está vencido' else ' vence pronto' end, '/finanzas/gastos', g.proyecto_id
+    select 'gasto:' || g.id, 'finanzas.leer', case when g.vence < ${f} then 'alta' else 'media' end, g.concepto || case when g.vence < ${f} then ' está vencido' else ' vence pronto' end, '/finanzas/gastos?elemento=' || g.id, g.proyecto_id
       from gastos g where g.organizacion_id = ${organizacionId} and g.estado in ('pendiente','aprobado') and g.vence <= ${sumarDias(f, 5)}
     union all
     select 'trabajo:' || j.id, 'direccion.leer', 'alta', 'Una automatización necesita revisión manual', '/direccion/automatizaciones', null

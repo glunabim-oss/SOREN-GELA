@@ -5,7 +5,7 @@ import { Encabezado, Fecha, uno, Vacio, type Params } from "@/ui/base";
 import { exigirSesion } from "@/web/sesion";
 export const metadata = { title: "Calendario" };
 const mover = (mes: string, n: number) => { const d = new Date(`${mes}-01T00:00:00Z`); d.setUTCMonth(d.getUTCMonth() + n); return d.toISOString().slice(0, 7); };
-const RUTA = { hito: "plan", tarea: "plan", entregable: "entregables" }, CLASE = { hito: "Hito", tarea: "Tarea", entregable: "Entregable" };
+const RUTA = { hito: "ficha", tarea: "", entregable: "entregables" }, CLASE = { hito: "Hito", tarea: "Tarea", entregable: "Entregable" };
 export default async function Calendario({ searchParams }: { searchParams: Promise<Params> }) {
   const { actor } = await exigirSesion("proyectos.leer");
   const v = uno(await searchParams, "mes"), mes = v && /^\d{4}-(0[1-9]|1[0-2])$/.test(v) ? v : hoy().slice(0, 7);

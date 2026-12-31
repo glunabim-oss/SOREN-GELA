@@ -501,6 +501,25 @@ export const gastos = pgTable("gastos", {
   index().on(t.organizacionId, t.estado),
 ]);
 
+/** Conversación interna de un registro. Cada comentario pertenece exactamente a uno. No se publica en el portal. */
+export const comentarios = pgTable("comentarios", {
+  id: id(),
+  organizacionId: org(),
+  clienteId: uuid().references(() => clientes.id),
+  oportunidadId: uuid().references(() => oportunidades.id),
+  proyectoId: uuid().references(() => proyectos.id),
+  tareaId: uuid().references(() => tareas.id),
+  entregableId: uuid().references(() => entregables.id),
+  cuotaId: uuid().references(() => cuotas.id),
+  gastoId: uuid().references(() => gastos.id),
+  texto: text().notNull(),
+  autorId: uuid().notNull().references(() => usuarios.id),
+  creadoEn: creado(),
+}, (t) => [
+  check("comentarios_un_registro", sql`num_nonnulls(${t.clienteId}, ${t.oportunidadId}, ${t.proyectoId}, ${t.tareaId}, ${t.entregableId}, ${t.cuotaId}, ${t.gastoId}) = 1`),
+  index().on(t.clienteId), index().on(t.oportunidadId), index().on(t.proyectoId), index().on(t.tareaId), index().on(t.entregableId), index().on(t.cuotaId), index().on(t.gastoId),
+]);
+
 /* ---------- Dirección, auditoría y procesos ---------- */
 export const auditoria = pgTable("auditoria", {
   id: bigint({ mode: "number" }).primaryKey().generatedAlwaysAsIdentity(),

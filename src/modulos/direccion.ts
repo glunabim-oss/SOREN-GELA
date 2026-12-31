@@ -122,10 +122,10 @@ export async function buscar(a: Actor, q: string) {
   if (q.trim().length < 2) return [];
   const o = a.organizacionId;
   const partes = [
-    ...(puede(a, "comercial.leer") ? [sql`(select 'Cliente' as tipo, c.nombre as titulo, coalesce(c.rut, '') as detalle, '/comercial/clientes/' || c.id as enlace from clientes c where c.organizacion_id = ${o} and ${contiene(sql`c.nombre || ' ' || coalesce(c.rut,'')`, q)} order by c.nombre limit 10)`,
-      sql`(select 'Oportunidad', x.nombre, c.nombre, '/comercial/oportunidades/' || x.id from oportunidades x join clientes c on c.id = x.cliente_id where x.organizacion_id = ${o} and ${contiene(sql`x.nombre || ' ' || c.nombre`, q)} order by x.creado_en desc limit 10)`] : []),
+    ...(puede(a, "comercial.leer") ? [sql`(select 'Cliente' as tipo, c.nombre as titulo, coalesce(c.rut, '') as detalle, '/comercial/clientes?elemento=' || c.id as enlace from clientes c where c.organizacion_id = ${o} and ${contiene(sql`c.nombre || ' ' || coalesce(c.rut,'')`, q)} order by c.nombre limit 10)`,
+      sql`(select 'Oportunidad', x.nombre, c.nombre, '/comercial/oportunidades?elemento=' || x.id from oportunidades x join clientes c on c.id = x.cliente_id where x.organizacion_id = ${o} and ${contiene(sql`x.nombre || ' ' || c.nombre`, q)} order by x.creado_en desc limit 10)`] : []),
     sql`(select 'Proyecto' as tipo, p.codigo || ' · ' || p.nombre as titulo, c.nombre as detalle, '/proyectos/' || p.id as enlace from proyectos p join clientes c on c.id = p.cliente_id where p.organizacion_id = ${o} and ${proyectosVisibles(a)} and ${contiene(sql`p.codigo || ' ' || p.nombre || ' ' || c.nombre`, q)} order by p.codigo desc limit 10)`,
-    sql`(select 'Tarea', ta.titulo, p.codigo || ' · ' || p.nombre, '/proyectos/' || p.id || '/plan' from tareas ta join proyectos p on p.id = ta.proyecto_id where ta.organizacion_id = ${o} and ${proyectosVisibles(a)} and ${contiene(sql`ta.titulo`, q)} order by ta.creado_en desc limit 10)`,
+    sql`(select 'Tarea', ta.titulo, p.codigo || ' · ' || p.nombre, '/proyectos/' || p.id || '?elemento=' || ta.id from tareas ta join proyectos p on p.id = ta.proyecto_id where ta.organizacion_id = ${o} and ${proyectosVisibles(a)} and ${contiene(sql`ta.titulo`, q)} order by ta.creado_en desc limit 10)`,
   ];
   return filas<{ tipo: string; titulo: string; detalle: string; enlace: string }>(sql.join(partes, sql` union all `));
 }

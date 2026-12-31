@@ -8,7 +8,7 @@ import { ErrorConflicto, ErrorNegocio, ErrorNoEncontrado, ErrorValidacion } from
 import { claves, etiqueta, exigirTransicion, OPORTUNIDAD, type EstadoOportunidad } from "@/dominio/estados";
 import { hoy } from "@/dominio/fechas";
 import { TIPOS_PROYECTO } from "@/dominio/codigos";
-import { type Actor, auditar, contiene, diferencias, exigir, exigirUsuarioDeOrg, filas, paginar, usuarioId, validar, zFechaOpcional, zId, zIdOpcional, zImporte, zMoneda, zPuntos, zTexto, zTextoOpcional } from "./nucleo";
+import { type Actor, auditar, contiene, diferencias, exigir, exigirUsuarioDeOrg, filas, paginar, usuarioId, validar, validarParcial, zFechaOpcional, zId, zIdOpcional, zImporte, zMoneda, zPuntos, zTexto, zTextoOpcional } from "./nucleo";
 
 /* ---------- Clientes ---------- */
 const zCliente = z.object({
@@ -34,26 +34,27 @@ export async function crearCliente(a: Actor, entrada: unknown) {
     return c!;
   }).catch(rutRepetido);
 }
-export async function actualizarCliente(a: Actor, id: string, entrada: unknown) {
+/** Con `parcial`, cambia solo los campos recibidos (edición por celda). Lo mismo vale en los demás `actualizar`. */
+export async function actualizarCliente(a: Actor, id: string, entrada: unknown, parcial = false) {
   exigir(a, "comercial.editar");
   const antes = await obtenerCliente(a, id);
-  const d = validar(zCliente, entrada);
+  const d = parcial ? validarParcial(zCliente, entrada) : validar(zCliente, entrada);
   await enTransaccion(async () => {
     await bd().update(t.clientes).set(d).where(eq(t.clientes.id, id));
-    await auditar(a, { accion: "cliente.actualizar", entidad: "cliente", entidadId: id, resumen: `Actualizó el cliente ${d.nombre}`, cambios: diferencias(antes, d) });
+    await auditar(a, { accion: "cliente.actualizar", entidad: "cliente", entidadId: id, resumen: `Actualizó el cliente ${d.nombre ?? antes.nombre}`, cambios: diferencias(antes, d) });
   }).catch(rutRepetido);
 }
-export async function listarClientes(a: Actor, f: { q?: string; estado?: string; orden?: string; pagina?: number } = {}) {
+export async function listarClientes(a: Actor, f: { q?: string; estado?: string; orden?: string; pagina?: number; porPagina?: number } = {}) {
   exigir(a, "comercial.leer");
   const orden = f.orden === "recientes" ? sql`c.creado_en desc` : sql`c.nombre`;
-  return paginar<{ id: string; nombre: string; rut: string | null; estado: string; oportunidades: number; proyectos: number; contacto: string | null }>(sql`
-    select c.id, c.nombre, c.rut, c.estado, count(*) over() as total_filas,
+  return paginar<{ id: string; nombre: string; rut: string | null; razon_social: string | null; giro: string | null; estado: string; oportunidades: number; proyectos: number; contacto: string | null }>(sql`
+    select c.id, c.nombre, c.rut, c.razon_social, c.giro, c.estado, count(*) over() as total_filas,
       (select count(*)::int from oportunidades o where o.cliente_id = c.id and o.estado not in ('ganada','perdida')) as oportunidades,
       (select count(*)::int from proyectos p where p.cliente_id = c.id) as proyectos,
       (select ct.nombre from contactos ct where ct.cliente_id = c.id and ct.archivado_en is null order by ct.creado_en limit 1) as contacto
     from clientes c where c.organizacion_id = ${a.organizacionId} and ${f.estado ? sql`c.estado = ${f.estado}` : sql`true`}
       and (${contiene(sql`c.nombre`, f.q)} or ${f.q ? contiene(sql`coalesce(c.rut,'')`, f.q) : sql`false`})
-    order by ${orden}, c.id`, f.pagina);
+    order by ${orden}, c.id`, f.pagina, f.porPagina);
 }
 export const opcionesClientes = (a: Actor) => filas<{ id: string; nombre: string }>(sql`select id, nombre from clientes where organizacion_id = ${a.organizacionId} and estado = 'activo' order by nombre`);
 
@@ -96,15 +97,16 @@ export async function crearOportunidad(a: Actor, entrada: unknown) {
     return o!;
   });
 }
-export async function actualizarOportunidad(a: Actor, id: string, entrada: unknown) {
+export async function actualizarOportunidad(a: Actor, id: string, entrada: unknown, parcial = false) {
   exigir(a, "comercial.editar");
   const antes = await obtenerOportunidad(a, id);
   if (antes.estado === "ganada") throw new ErrorNegocio("La oportunidad ya fue adjudicada: los cambios se hacen en el proyecto.");
-  const d = validar(zOportunidad.omit({ clienteId: true }), entrada);
+  const esquema = zOportunidad.omit({ clienteId: true });
+  const d = parcial ? validarParcial(esquema, entrada) : validar(esquema, entrada);
   await exigirUsuarioDeOrg(a, d.responsableId);
   await enTransaccion(async () => {
     await bd().update(t.oportunidades).set(d).where(eq(t.oportunidades.id, id));
-    await auditar(a, { accion: "oportunidad.actualizar", entidad: "oportunidad", entidadId: id, resumen: `Actualizó la oportunidad ${d.nombre}`, cambios: diferencias(antes, d) });
+    await auditar(a, { accion: "oportunidad.actualizar", entidad: "oportunidad", entidadId: id, resumen: `Actualizó la oportunidad ${d.nombre ?? antes.nombre}`, cambios: diferencias(antes, d) });
   });
 }
 /** Mueve la oportunidad y deja registro. "ganada" no pasa por aquí: requiere adjudicación. */
@@ -124,12 +126,12 @@ async function moverOportunidad(a: Actor, o: typeof t.oportunidades.$inferSelect
   await bd().update(t.oportunidades).set({ estado, motivoPerdida: estado === "perdida" ? motivo : null, cerradaEn: cerrada ? new Date() : null }).where(eq(t.oportunidades.id, o.id));
   await auditar(a, { accion: "oportunidad.estado", entidad: "oportunidad", entidadId: o.id, resumen: `Movió ${o.nombre} a ${etiqueta(estado)}`, cambios: { estado: { antes: o.estado, despues: estado }, ...(motivo ? { motivo } : {}) } });
 }
-export interface FilaOportunidad { id: string; nombre: string; cliente: string; cliente_id: string; estado: string; tipo: string; es_licitacion: boolean; responsable: string | null; cierre_estimado: string | null; moneda: Moneda | null; neto: string | null; version: number | null }
+export interface FilaOportunidad { id: string; nombre: string; cliente: string; cliente_id: string; estado: string; tipo: string; es_licitacion: boolean; responsable_id: string | null; responsable: string | null; origen: string | null; motivo_perdida: string | null; cierre_estimado: string | null; moneda: Moneda | null; neto: string | null; version: number | null }
 export async function listarOportunidades(a: Actor, f: { q?: string; estado?: string; tipo?: string; clienteId?: string; licitacion?: boolean; orden?: string; pagina?: number; porPagina?: number } = {}) {
   exigir(a, "comercial.leer");
   const orden = f.orden === "cierre" ? sql`o.cierre_estimado nulls last` : f.orden === "nombre" ? sql`o.nombre` : sql`o.creado_en desc`;
   return paginar<FilaOportunidad>(sql`
-    select o.id, o.nombre, c.nombre as cliente, c.id as cliente_id, o.estado, o.tipo, o.es_licitacion, u.nombre as responsable, o.cierre_estimado::text, pr.moneda, pr.neto, pr.version, count(*) over() as total_filas
+    select o.id, o.nombre, c.nombre as cliente, c.id as cliente_id, o.estado, o.tipo, o.es_licitacion, o.responsable_id, u.nombre as responsable, o.origen, o.motivo_perdida, o.cierre_estimado::text, pr.moneda, pr.neto, pr.version, count(*) over() as total_filas
     from oportunidades o join clientes c on c.id = o.cliente_id left join usuarios u on u.id = o.responsable_id
     left join lateral (select moneda, neto, version from presupuestos where oportunidad_id = o.id order by (estado = 'aprobado') desc, version desc limit 1) pr on true
     where o.organizacion_id = ${a.organizacionId}

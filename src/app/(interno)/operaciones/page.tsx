@@ -1,18 +1,12 @@
-import Link from "next/link";
-import { claves, etiqueta, PROYECTO } from "@/dominio/estados";
-import { indicadores } from "@/modulos/direccion";
-import { listarPersonas } from "@/modulos/nucleo";
-import { listarProyectos } from "@/modulos/operaciones";
-import { Avance, Encabezado, entero, Estado, Fecha, Filtros, Indicadores, opciones, Paginacion, personas, Tabla, uno, Vacio, type Params } from "@/ui/base";
+import { Encabezado, uno, type Params } from "@/ui/base";
+import { EnPanel, PanelProyecto } from "@/ui/paneles";
+import { tableroProyectos } from "@/ui/tablero/definiciones";
+import { Tablero } from "@/ui/tablero/tablero";
 import { exigirSesion } from "@/web/sesion";
-export const metadata = { title: "Operaciones" };
+export const metadata = { title: "Master de proyectos" };
 export default async function Master({ searchParams }: { searchParams: Promise<Params> }) {
-  const { actor } = await exigirSesion("proyectos.leer");
-  const p = await searchParams, tablero = uno(p, "vista") === "tablero";
-  const [ind, gente, r] = await Promise.all([indicadores(actor, "Operaciones"), listarPersonas(actor), listarProyectos(actor, { q: uno(p, "q"), estado: tablero ? undefined : uno(p, "estado"), tipo: uno(p, "tipo"), responsableId: uno(p, "responsable"), atrasados: uno(p, "atrasados") === "1", orden: uno(p, "orden"), pagina: tablero ? 1 : entero(p), porPagina: tablero ? 200 : undefined })]);
-  const vacio = <Vacio titulo="No hay proyectos que mostrar">Un proyecto nace al adjudicar un presupuesto aprobado desde <Link href="/comercial/oportunidades">Oportunidades</Link>, o al conciliar un registro importado.</Vacio>;
-  return <><Encabezado titulo="Master de proyectos" descripcion="Una sola lista para toda la empresa. El estado que ves aquí es el mismo de la ficha."><Link className="boton" href={`/operaciones${tablero ? "" : "?vista=tablero"}`}>{tablero ? "Ver como tabla" : "Ver como tablero"}</Link></Encabezado><Indicadores {...ind} />
-    <Filtros ruta="/operaciones" params={p} ocultos={["vista"]} busca="Buscar por código, nombre o cliente" selectores={[...(tablero ? [] : [{ nombre: "estado", etiqueta: "Estado general", todos: "Todos los estados", opciones: opciones(claves(PROYECTO)) }]), { nombre: "tipo", etiqueta: "Tipo", todos: "Todos los tipos", opciones: opciones(["proyecto", "ejecucion", "mantencion"]) }, { nombre: "responsable", etiqueta: "Responsable", todos: "Todas las personas", opciones: personas(gente) }, { nombre: "atrasados", etiqueta: "Atraso", todos: "Con y sin atrasos", opciones: [{ v: "1", t: "Solo con atrasos" }] }, { nombre: "orden", etiqueta: "Orden", todos: "Por código", opciones: [{ v: "termino", t: "Por término previsto" }, { v: "prioridad", t: "Por prioridad" }, { v: "nombre", t: "Por nombre" }] }]} />
-    {tablero ? (r.total ? <div className="tablero">{claves(PROYECTO).map((e) => { const f = r.filas.filter((x) => x.estado === e); return <section key={e}><h3>{etiqueta(e)}<span className="tenue">{f.length}</span></h3>{f.map((x) => <article className="ficha" key={x.id}><Link className="fuerte" href={`/proyectos/${x.id}`}>{x.codigo} · {x.nombre}</Link><span className="tenue">{x.cliente}</span><span>{x.fase ?? "Sin fases"}</span><Avance hechas={x.completadas} total={x.tareas} /></article>)}</section>; })}</div> : vacio)
-      : <><Tabla filas={r.filas} vacio={vacio} columnas={[{ t: "Proyecto", v: (x) => <><Link className="titulo" href={`/proyectos/${x.id}`}>{x.codigo} · {x.nombre}</Link><div className="minimo">{x.cliente}{x.tipo !== "proyecto" && ` · ${etiqueta(x.tipo)}`}</div></> }, { t: "Estado general", v: (x) => <Estado v={x.estado} /> }, { t: "Fase técnica", v: (x) => x.fase ?? <span className="tenue">Sin fases</span> }, { t: "Avance de tareas", v: (x) => <><Avance hechas={x.completadas} total={x.tareas} />{x.atrasadas > 0 && <div className="minimo aviso">{x.atrasadas} atrasadas</div>}</> }, { t: "Prioridad", v: (x) => etiqueta(x.prioridad) }, { t: "Responsable", v: (x) => x.responsable ?? <span className="tenue">Sin asignar</span> }, { t: "Término previsto", v: (x) => <Fecha v={x.termino_previsto} vence={x.estado === "en_desarrollo"} /> }]} /><Paginacion p={r} ruta="/operaciones" params={p} /></>}</>;
+  const { actor } = await exigirSesion("proyectos.leer"), p = await searchParams;
+  return <><Encabezado titulo="Master de proyectos" descripcion="El nombre abre el tablero del proyecto. Los proyectos nacen al adjudicar un presupuesto aprobado." />
+    <Tablero datos={await tableroProyectos(actor, { estado: uno(p, "estado"), atrasados: uno(p, "atrasados") === "1", q: uno(p, "q") })} />
+    <EnPanel id={uno(p, "elemento")} de={(id) => <PanelProyecto actor={actor} id={id} />} /></>;
 }

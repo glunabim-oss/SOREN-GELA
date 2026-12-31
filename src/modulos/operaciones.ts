@@ -5,21 +5,24 @@ import * as t from "@/datos/esquema";
 import { ErrorNegocio, ErrorNoEncontrado, ErrorPermiso, ErrorValidacion } from "@/dominio/errores";
 import { claves, ENTREGABLE, etiqueta, exigirTransicion, PROYECTO, TAREA } from "@/dominio/estados";
 import { hoy } from "@/dominio/fechas";
-import { type Actor, auditar, contiene, diferencias, exigir, exigirProyecto, exigirUsuarioDeOrg, filas, paginar, proyectosVisibles, puede, usuarioId, validar, zFecha, zFechaOpcional, zId, zIdOpcional, zTexto, zTextoOpcional } from "./nucleo";
+import { type Actor, auditar, contiene, diferencias, exigir, exigirProyecto, exigirUsuarioDeOrg, filas, paginar, proyectosVisibles, puede, usuarioId, validar, validarParcial, zFecha, zFechaOpcional, zId, zIdOpcional, zTexto, zTextoOpcional } from "./nucleo";
 
 /* ---------- Proyectos ---------- */
 export interface FilaProyecto {
-  id: string; codigo: string; nombre: string; tipo: string; estado: string; prioridad: string; cliente: string; fase: string | null; responsable: string | null;
+  id: string; codigo: string; nombre: string; tipo: string; estado: string; prioridad: string; cliente_id: string; cliente: string; fase_id: string | null; fase: string | null; responsable_id: string | null; responsable: string | null;
   inicio: string | null; termino_previsto: string | null; tareas: number; completadas: number; atrasadas: number;
 }
 /** Avance = tareas principales completadas / no canceladas. Es distinto de la fase y del estado general. */
 const AVANCE = sql`(select count(*) filter (where estado <> 'cancelada')::int as tareas, count(*) filter (where estado = 'completada')::int as completadas,
   count(*) filter (where estado not in ('completada','cancelada') and vence < ${sql.raw("(now() at time zone 'America/Santiago')::date")})::int as atrasadas from tareas where proyecto_id = p.id and padre_id is null)`;
+/** Lo mínimo para la barra lateral: los proyectos que la persona puede ver, por carpeta. */
+export const indiceProyectos = (a: Actor) => filas<{ id: string; codigo: string; nombre: string; estado: string }>(sql`select p.id, p.codigo, p.nombre, p.estado from proyectos p where p.organizacion_id = ${a.organizacionId} and p.estado <> 'cancelado' and ${proyectosVisibles(a)} order by p.codigo desc limit 300`);
+
 export async function listarProyectos(a: Actor, f: { q?: string; estado?: string; tipo?: string; clienteId?: string; responsableId?: string; atrasados?: boolean; orden?: string; pagina?: number; porPagina?: number } = {}) {
   exigir(a, "proyectos.leer");
   const orden = f.orden === "termino" ? sql`p.termino_previsto nulls last` : f.orden === "nombre" ? sql`p.nombre` : f.orden === "prioridad" ? sql`array_position(array['critica','alta','media','baja'], p.prioridad)` : sql`p.codigo desc`;
   return paginar<FilaProyecto>(sql`
-    select p.id, p.codigo, p.nombre, p.tipo, p.estado, p.prioridad, c.nombre as cliente, f.nombre as fase, u.nombre as responsable, p.inicio::text, p.termino_previsto::text, av.*, count(*) over() as total_filas
+    select p.id, p.codigo, p.nombre, p.tipo, p.estado, p.prioridad, c.id as cliente_id, c.nombre as cliente, f.id as fase_id, f.nombre as fase, p.responsable_id, u.nombre as responsable, p.inicio::text, p.termino_previsto::text, av.*, count(*) over() as total_filas
     from proyectos p join clientes c on c.id = p.cliente_id left join proyecto_fases f on f.id = p.fase_actual_id left join usuarios u on u.id = p.responsable_id cross join lateral ${AVANCE} av
     where p.organizacion_id = ${a.organizacionId} and ${proyectosVisibles(a)} and ${f.estado ? sql`p.estado = ${f.estado}` : sql`true`} and ${f.tipo ? sql`p.tipo = ${f.tipo}` : sql`true`}
       and ${f.clienteId ? sql`p.cliente_id = ${f.clienteId}` : sql`true`} and ${f.responsableId ? sql`p.responsable_id = ${f.responsableId}` : sql`true`} and ${f.atrasados ? sql`av.atrasadas > 0` : sql`true`}
@@ -37,11 +40,12 @@ export async function fichaProyecto(a: Actor, id: string) {
 }
 const editable = (p: { estado: string }) => { if (p.estado === "terminado" || p.estado === "cancelado") throw new ErrorNegocio(`El proyecto está ${etiqueta(p.estado).toLowerCase()}: reábrelo para modificar su plan.`); };
 
-export async function actualizarProyecto(a: Actor, id: string, entrada: unknown) {
+const zProyecto = z.object({ nombre: zTexto(200), prioridad: z.enum(["baja", "media", "alta", "critica"]), responsableId: zIdOpcional, alcance: zTextoOpcional(8000), inicio: zFechaOpcional, terminoPrevisto: zFechaOpcional });
+export async function actualizarProyecto(a: Actor, id: string, entrada: unknown, parcial = false) {
   exigir(a, "proyectos.editar");
   const p = await exigirProyecto(a, id);
-  const d = validar(z.object({ nombre: zTexto(200), prioridad: z.enum(["baja", "media", "alta", "critica"]), responsableId: zIdOpcional, alcance: zTextoOpcional(8000), inicio: zFechaOpcional, terminoPrevisto: zFechaOpcional }), entrada);
-  if (d.inicio && d.terminoPrevisto && d.terminoPrevisto < d.inicio) throw new ErrorValidacion({ terminoPrevisto: "El término no puede ser anterior al inicio." });
+  const d = parcial ? validarParcial(zProyecto, entrada) : validar(zProyecto, entrada), final = { ...p, ...d };
+  if (final.inicio && final.terminoPrevisto && final.terminoPrevisto < final.inicio) throw new ErrorValidacion({ terminoPrevisto: "El término no puede ser anterior al inicio." });
   await exigirUsuarioDeOrg(a, d.responsableId);
   await enTransaccion(async () => {
     await bd().update(t.proyectos).set(d).where(eq(t.proyectos.id, id));
@@ -126,7 +130,7 @@ async function exigirAccesoTarea(a: Actor, proyectoId: string | null, responsabl
   if (proyectoId) { editable(await exigirProyecto(a, proyectoId)); return; }
   if (a.tipo === "servicio" || (!puede(a, "direccion.leer") && (!usuarioId(a) || responsableId !== usuarioId(a)))) throw new ErrorPermiso("Las tareas generales las gestiona Dirección.");
 }
-async function validarTarea(a: Actor, d: z.output<typeof zTarea>, id?: string) {
+async function validarTarea(a: Actor, d: Pick<z.output<typeof zTarea>, "proyectoId" | "faseId" | "padreId" | "responsableId" | "inicio" | "vence">, id?: string) {
   if (d.inicio && d.vence && d.vence < d.inicio) throw new ErrorValidacion({ vence: "El vencimiento no puede ser anterior al inicio." });
   await exigirUsuarioDeOrg(a, d.responsableId);
   if (d.faseId) {
@@ -154,7 +158,7 @@ export async function crearTarea(a: Actor, entrada: unknown) {
   const { requiere, ...d } = validar(zTarea, entrada);
   await exigirAccesoTarea(a, d.proyectoId, d.responsableId);
   return enTransaccion(async () => {
-    await validarTarea(a, { ...d, requiere });
+    await validarTarea(a, d);
     const [o] = await filas<{ n: number }>(sql`select coalesce(max(orden), 0)::int + 1 as n from tareas where proyecto_id is not distinct from ${d.proyectoId}::uuid`);
     const [x] = await bd().insert(t.tareas).values({ ...d, organizacionId: a.organizacionId, orden: o!.n }).returning();
     await guardarDependencias(x!.id, d.proyectoId, requiere);
@@ -168,15 +172,17 @@ async function obtenerTarea(a: Actor, id: string) {
   await exigirAccesoTarea(a, x.proyectoId, x.responsableId);
   return x;
 }
-export async function actualizarTarea(a: Actor, id: string, entrada: unknown) {
+export async function actualizarTarea(a: Actor, id: string, entrada: unknown, parcial = false) {
   exigir(a, "tareas.editar");
   const antes = await obtenerTarea(a, id);
-  const { requiere, ...d } = validar(zTarea, { ...(entrada as object), proyectoId: antes.proyectoId, padreId: antes.padreId });
+  // El proyecto y la tarea principal no cambian al editar.
+  const fijos = { proyectoId: antes.proyectoId, padreId: antes.padreId }, datos = { ...(entrada as object), ...fijos };
+  const { requiere, ...d } = parcial ? validarParcial(zTarea, datos) : validar(zTarea, datos);
   await enTransaccion(async () => {
-    await validarTarea(a, { ...d, requiere }, id);
+    await validarTarea(a, { ...antes, ...d }, id);
     await bd().update(t.tareas).set(d).where(eq(t.tareas.id, id));
-    await guardarDependencias(id, antes.proyectoId, requiere);
-    await auditar(a, { accion: "tarea.actualizar", entidad: "tarea", entidadId: id, proyectoId: antes.proyectoId, resumen: `Actualizó la tarea "${d.titulo}"`, cambios: diferencias(antes, d) });
+    if (requiere) await guardarDependencias(id, antes.proyectoId, requiere);
+    await auditar(a, { accion: "tarea.actualizar", entidad: "tarea", entidadId: id, proyectoId: antes.proyectoId, resumen: `Actualizó la tarea "${d.titulo ?? antes.titulo}"`, cambios: diferencias(antes, d) });
   });
 }
 export async function cambiarEstadoTarea(a: Actor, id: string, estado: string) {
@@ -199,6 +205,32 @@ export async function cambiarEstadoTarea(a: Actor, id: string, estado: string) {
   });
 }
 
+/** Lectura para el panel de una tarea: basta con poder ver su proyecto, aunque esté cerrado. */
+export async function leerTarea(a: Actor, id: string) {
+  exigir(a, "proyectos.leer");
+  const [x] = z.uuid().safeParse(id).success ? await bd().select().from(t.tareas).where(and(eq(t.tareas.id, id), eq(t.tareas.organizacionId, a.organizacionId))) : [];
+  if (!x) throw new ErrorNoEncontrado("La tarea");
+  if (x.proyectoId) await exigirProyecto(a, x.proyectoId);
+  else if (!puede(a, "direccion.leer") && (!usuarioId(a) || x.responsableId !== usuarioId(a))) throw new ErrorNoEncontrado("La tarea");
+  return x;
+}
+/** Fases de los proyectos visibles, para elegir la fase actual desde el Master. */
+export async function fasesPorProyecto(a: Actor) {
+  exigir(a, "proyectos.leer");
+  return filas<{ id: string; nombre: string; orden: number; proyecto_id: string }>(sql`select f.id, f.nombre, f.orden, f.proyecto_id from proyecto_fases f join proyectos p on p.id = f.proyecto_id where p.organizacion_id = ${a.organizacionId} and ${proyectosVisibles(a)} order by f.proyecto_id, f.orden`);
+}
+export async function crearFase(a: Actor, proyectoId: string, entrada: unknown) {
+  exigir(a, "proyectos.editar");
+  const p = await exigirProyecto(a, proyectoId); editable(p);
+  const d = validar(z.object({ nombre: zTexto(120) }), entrada);
+  await enTransaccion(async () => {
+    await bd().execute(sql`select 1 from proyectos where id = ${proyectoId} for update`);
+    const [n] = await filas<{ n: number }>(sql`select coalesce(max(orden), 0)::int + 1 as n from proyecto_fases where proyecto_id = ${proyectoId}`);
+    const [f] = await bd().insert(t.proyectoFases).values({ proyectoId, orden: n!.n, nombre: d.nombre }).returning();
+    await auditar(a, { accion: "fase.crear", entidad: "proyecto", entidadId: proyectoId, proyectoId, resumen: `Agregó la fase ${d.nombre} a ${p.codigo}`, cambios: { faseId: f!.id } });
+  });
+}
+
 /* ---------- Hitos y entregables ---------- */
 export async function crearHito(a: Actor, proyectoId: string, entrada: unknown) {
   exigir(a, "proyectos.editar");
@@ -217,6 +249,21 @@ export async function alternarHito(a: Actor, id: string) {
   await enTransaccion(async () => {
     await bd().update(t.hitos).set({ cumplidoEn: h.cumplidoEn ? null : hoy() }).where(eq(t.hitos.id, id));
     await auditar(a, { accion: "hito.estado", entidad: "hito", entidadId: id, proyectoId: h.proyectoId, resumen: `${h.cumplidoEn ? "Reabrió" : "Cumplió"} el hito "${h.nombre}"` });
+  });
+}
+async function obtenerEntregable(a: Actor, id: string) {
+  const [e] = z.uuid().safeParse(id).success ? await bd().select().from(t.entregables).where(eq(t.entregables.id, id)) : [];
+  if (!e) throw new ErrorNoEncontrado("El entregable");
+  return { ...e, proyecto: await exigirProyecto(a, e.proyectoId) };
+}
+export { obtenerEntregable as leerEntregable };
+export async function actualizarEntregable(a: Actor, id: string, entrada: unknown) {
+  exigir(a, "proyectos.editar");
+  const e = await obtenerEntregable(a, id); editable(e.proyecto);
+  const d = validarParcial(z.object({ nombre: zTexto(200), vence: zFechaOpcional }), entrada);
+  await enTransaccion(async () => {
+    await bd().update(t.entregables).set(d).where(eq(t.entregables.id, id));
+    await auditar(a, { accion: "entregable.actualizar", entidad: "entregable", entidadId: id, proyectoId: e.proyectoId, resumen: `Actualizó el entregable "${d.nombre ?? e.nombre}"`, cambios: diferencias(e, d) });
   });
 }
 export async function entregablesDe(a: Actor, proyectoId: string) {

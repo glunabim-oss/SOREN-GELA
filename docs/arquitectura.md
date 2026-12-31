@@ -26,6 +26,16 @@ La interfaz, la API y las automatizaciones llaman a los mismos casos de uso. Nin
 | Portal y gestión en procesos distintos | La misma imagen atiende solo rutas internas o solo rutas del portal, según `SUPERFICIE`. |
 | Las propuestas reemplazan la autonomía | Un servicio propone y una persona aprueba. Al aprobar se ejecuta el caso de uso normal, con los permisos de quien aprueba. |
 
+## Tableros
+
+La interfaz toma de Monday la forma de trabajar, no la forma de guardar. Un tablero es una vista sobre las tablas relacionales:
+
+- `src/ui/tablero/definiciones.ts` declara cada tablero: columnas, grupos y qué se edita. Las filas salen de los módulos, ya autorizadas.
+- `src/modulos/tableros.ts` relaciona cada celda editable con su caso de uso. Lo que no figura ahí se rechaza en el servidor, y lo calculado (situación de una cuota, cobrado, pendiente) no figura.
+- Una celda guarda solo su campo, así dos personas pueden editar la misma fila sin pisarse.
+- Los cambios que exigen un dato (motivo, fecha, comprobante) lo piden antes de guardar. «Ganada» solo se alcanza adjudicando.
+- `comentarios` tiene una clave foránea por tipo de registro y la base exige exactamente una. Leer o escribir exige acceso al registro.
+
 ## Permisos
 
 Cada persona tiene uno o más roles: Administrador, Dirección, Comercial, Finanzas, Operaciones o Colaborador. El detalle está en `src/dominio/permisos.ts` y se ve en Configuración. Un Colaborador solo ve los proyectos donde está en el equipo, y nunca Finanzas. Un registro ajeno responde «no existe», para no revelar que está ahí.

@@ -21,25 +21,38 @@ export function Avisos({ children }: { children: ReactNode }) {
   return <CtxAvisos value={avisar}>{children}<div className="avisos" role="status" aria-live="polite">{lista.map((a) => <div key={a.id} className={a.mal ? "mal" : ""}>{a.texto}</div>)}</div></CtxAvisos>;
 }
 
+export const useAvisar = () => useContext(CtxAvisos);
+
 /* ---------- Navegación ---------- */
-export interface Enlace { ruta: string; texto: string; hijos?: Enlace[] }
-export function Navegacion({ enlaces, pie }: { enlaces: Enlace[]; pie: ReactNode }) {
+export interface Enlace { ruta: string; texto: string; panel?: boolean; hijos?: Enlace[] }
+const Signo = ({ panel }: { panel?: boolean }) => <svg className="signo" viewBox="0 0 16 16" aria-hidden="true">{panel ? <path d="M3 13V8M8 13V3M13 13V6" /> : <path d="M2.500 3.500h11v9h-11zM2.500 6.500h11M6.500 6.500v6" />}</svg>;
+const CARPETAS = [["en_desarrollo", "En desarrollo"], ["congelado", "Congelados"], ["terminado", "Terminados"]] as const;
+/** Áreas con sus tableros y, bajo Operaciones, una carpeta por estado con el tablero de cada proyecto. */
+export function Navegacion({ enlaces, proyectos, pie }: { enlaces: Enlace[]; proyectos: { id: string; codigo: string; nombre: string; estado: string }[]; pie: ReactNode }) {
   const ruta = usePathname();
   const [abierto, setAbierto] = useState(false);
+  const [estado, setEstado] = useState<{ contraida?: boolean; cerradas: string[] }>({ cerradas: ["/configuracion", "congelado", "terminado"] });
   useEffect(() => setAbierto(false), [ruta]);
+  useEffect(() => { try { const v = localStorage.getItem("soren:lateral"); if (v) setEstado(JSON.parse(v)); } catch { /* sin preferencias */ } }, []);
+  const guardar = (n: typeof estado) => { setEstado(n); try { localStorage.setItem("soren:lateral", JSON.stringify(n)); } catch { /* almacenamiento bloqueado */ } };
+  const alternar = (id: string) => guardar({ ...estado, cerradas: estado.cerradas.includes(id) ? estado.cerradas.filter((x) => x !== id) : [...estado.cerradas, id] });
   useEffect(() => {
     if (!abierto) return;
     const f = (e: KeyboardEvent) => e.key === "Escape" && setAbierto(false);
     addEventListener("keydown", f);
     return () => removeEventListener("keydown", f);
   }, [abierto]);
-  const dentro = (e: Enlace) => (e.ruta === "/" ? ruta === "/" : ruta === e.ruta || ruta.startsWith(`${e.ruta}/`)) || (e.ruta === "/operaciones" && ruta.startsWith("/proyectos/"));
+  const aqui = (r: string) => (ruta === r ? "page" as const : undefined);
   return <>
-    <aside className="lateral" id="navegacion" data-abierto={abierto}>
-      <nav className="nav" aria-label="Principal"><ul>{enlaces.map((e) => <li key={e.ruta}>
-        <Link href={e.ruta} data-activa={dentro(e)} aria-current={ruta === e.ruta ? "page" : undefined}><Dibujo de={e.ruta} />{e.texto}</Link>
-        {e.hijos && dentro(e) && <ul>{e.hijos.map((h) => <li key={h.ruta}><Link href={h.ruta} aria-current={ruta === h.ruta || (h.ruta !== e.ruta && ruta.startsWith(`${h.ruta}/`)) ? "page" : undefined}>{h.texto}</Link></li>)}</ul>}
-      </li>)}</ul></nav>
+    <aside className="lateral" id="navegacion" data-abierto={abierto} data-contraida={!!estado.contraida}>
+      <button type="button" className="contraer" aria-expanded={!estado.contraida} aria-label={estado.contraida ? "Mostrar los tableros" : "Contraer los tableros"} title={estado.contraida ? "Mostrar los tableros" : "Contraer los tableros"} onClick={() => guardar({ ...estado, contraida: !estado.contraida })}>‹</button>
+      <nav className="nav" aria-label="Principal"><ul>{enlaces.map((e) => { const cerrada = estado.cerradas.includes(e.ruta); return <li key={e.ruta}>
+        {e.hijos ? <button type="button" className="area" aria-expanded={!cerrada} onClick={() => alternar(e.ruta)}><Dibujo de={e.ruta} /><span>{e.texto}</span><i aria-hidden="true">›</i></button>
+          : <Link className="area" href={e.ruta} aria-current={aqui(e.ruta)}><Dibujo de={e.ruta} /><span>{e.texto}</span></Link>}
+        {e.hijos && !cerrada && <ul>{e.hijos.map((h) => <li key={h.ruta}><Link href={h.ruta} aria-current={aqui(h.ruta)}><Signo panel={h.panel} /><span>{h.texto}</span></Link></li>)}
+          {e.ruta === "/operaciones" && CARPETAS.map(([c, t]) => { const l = proyectos.filter((p) => p.estado === c), ver = !estado.cerradas.includes(c); return l.length > 0 && <li key={c}><button type="button" className="carpeta" aria-expanded={ver} onClick={() => alternar(c)}><i aria-hidden="true">›</i><span>{t}</span><small>{l.length}</small></button>
+            {ver && <ul>{l.map((p) => { const r = `/proyectos/${p.id}`; return <li key={p.id}><Link href={r} aria-current={ruta === r || ruta.startsWith(`${r}/`) ? "page" : undefined} title={`${p.codigo} · ${p.nombre}`}><Signo /><span>{p.codigo} · {p.nombre}</span></Link></li>; })}</ul>}</li>; })}</ul>}
+      </li>; })}</ul></nav>
       <div className="lateral-pie">{pie}</div>
     </aside>
     <button type="button" className="boton principal menu-boton" aria-expanded={abierto} aria-controls="navegacion" onClick={() => setAbierto(!abierto)}>{abierto ? "Cerrar menú" : "Menú"}</button>
@@ -64,6 +77,14 @@ export function Dialogo({ boton, titulo, clase = "boton", children }: { boton: s
     {/* El contenido sigue montado al cerrar: lo escrito no se pierde. */}
     <dialog ref={ref} aria-labelledby={id}><header><h2 id={id}>{titulo ?? boton}</h2><button type="button" className="boton chico" onClick={cerrar}>Cerrar</button></header><div><CtxDialogo value={cerrar}>{children}</CtxDialogo></div></dialog>
   </>;
+}
+
+/** El mismo diálogo, abierto desde código en vez de un botón. Al cerrarse se descarta. */
+export function DialogoAbierto({ titulo, cerrar, children }: { titulo: string; cerrar: () => void; children: ReactNode }) {
+  const ref = useRef<HTMLDialogElement>(null);
+  const id = useId();
+  useEffect(() => { ref.current?.showModal(); }, []);
+  return <dialog ref={ref} aria-labelledby={id} onClose={cerrar}><header><h2 id={id}>{titulo}</h2><button type="button" className="boton chico" onClick={cerrar}>Cerrar</button></header><div><CtxDialogo value={cerrar}>{children}</CtxDialogo></div></dialog>;
 }
 
 /* ---------- Formularios ---------- */

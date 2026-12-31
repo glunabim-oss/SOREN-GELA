@@ -7,6 +7,7 @@ import { adjudicar } from "../modulos/adjudicacion";
 import * as com from "../modulos/comercial";
 import { crearPropuesta } from "../modulos/direccion";
 import { subirArchivo, vincularEnlace } from "../modulos/documentos";
+import { comentar } from "../modulos/elementos";
 import * as fin from "../modulos/finanzas";
 import { cifrarClave } from "../modulos/identidad";
 import type { Actor } from "../modulos/nucleo";
@@ -85,7 +86,12 @@ for (const [i, x] of principales.entries()) {
   if (i < 5) { for (const s of plan.tareas.filter((y) => y.padre_id === x.id)) await ops.cambiarEstadoTarea(operaciones, s.id, "completada"); await ops.cambiarEstadoTarea(operaciones, x.id, "completada"); }
   if (i === 5 || i === 6) await ops.actualizarTarea(operaciones, x.id, { titulo: x.titulo, faseId: x.fase_id, inicio: x.inicio, vence: x.vence, responsableId: colaborador.id, requiere: i === 6 ? [principales[5]!.id] : [] });
 }
+// Responsables y prioridades de ejemplo, para que los tableros muestren trabajo repartido entre personas.
+for (const [i, x] of principales.entries()) if (i !== 5 && i !== 6) await ops.actualizarTarea(operaciones, x.id, { responsableId: [operaciones, colaborador, admin][i % 3]!.id, prioridad: ["media", "alta", "baja", "critica"][i % 4] }, true);
 await ops.cambiarEstadoTarea(colaborador, principales[5]!.id, "en_curso");
+for (const [i, x] of (await ops.planDe(operaciones, hotel)).tareas.filter((y) => !y.padre_id).entries()) if (i < 6) await ops.actualizarTarea(operaciones, x.id, { responsableId: [admin, operaciones][i % 2]!.id, prioridad: i ? "media" : "alta" }, true);
+await comentar(operaciones, "tarea", principales[5]!.id, "Quedan los ramales del piso 3 por la observación del cliente.");
+await comentar(colaborador, "tarea", principales[5]!.id, "Los termino esta semana y aviso para la coordinación.");
 await ops.cambiarFase(operaciones, torre, plan.fases[4]!.id);
 const plano = await subirArchivo(operaciones, { titulo: "Anteproyecto climatización", categoria: "plano", proyectoId: torre }, archivo("anteproyecto.pdf", "Anteproyecto Los Alerces"));
 await vincularEnlace(operaciones, { titulo: "Modelo federado en la nube", categoria: "modelo", proyectoId: torre, enlace: "https://example.com/modelo" });
