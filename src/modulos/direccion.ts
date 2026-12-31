@@ -1,5 +1,6 @@
 import { and, eq, sql } from "drizzle-orm";
 import { z } from "zod";
+import { operacion } from "@/contratos/operacion";
 import { bd, enTransaccion } from "@/datos/conexion";
 import * as t from "@/datos/esquema";
 import { formatear, type Moneda } from "@/dominio/dinero";
@@ -8,7 +9,7 @@ import { hoy } from "@/dominio/fechas";
 import type { Permiso } from "@/dominio/permisos";
 import { reprogramarCuota } from "./finanzas";
 import { actualizarTarea, cambiarEstadoTarea, crearTarea } from "./operaciones";
-import { type Actor, auditar, contiene, exigir, exigirProyecto, filas, paginar, proyectosVisibles, puede, usuarioId, validar, zId, zTexto, zTextoOpcional } from "./nucleo";
+import { type Actor, auditar, contiene, eventosVisibles, exigir, exigirProyecto, filas, paginar, proyectosVisibles, puede, usuarioId, validar, zId, zTexto, zTextoOpcional } from "./nucleo";
 
 /* ---------- Indicadores ---------- */
 export interface Indicador { clave: string; area: "Comercial" | "Operaciones" | "Finanzas"; nombre: string; valores: string[]; definicion: string; fuente: string; filtros: string; enlace: string; atencion?: boolean }
@@ -47,17 +48,13 @@ export async function listarAlertas(a: Actor, limite = 50) {
     order by (al.gravedad = 'alta') desc, al.creado_en desc limit ${limite}`);
 }
 export interface FilaActividad { id: string; actor_tipo: string; actor_nombre: string; accion: string; entidad: string; resumen: string; cambios: Record<string, unknown> | null; creado_en: string; codigo: string | null; proyecto_id: string | null }
-const FINANCIERAS = ["cobro", "cuota", "acuerdo", "liquidacion", "gasto", "participante"];
-const COMERCIALES = ["cliente", "oportunidad", "presupuesto"];
 export async function listarActividad(a: Actor, f: { proyectoId?: string; actorTipo?: string; entidad?: string; q?: string; pagina?: number; porPagina?: number } = {}) {
   if (f.proyectoId) await exigirProyecto(a, f.proyectoId); else exigir(a, "direccion.leer");
-  const ocultas = [...(puede(a, "finanzas.leer") ? [] : FINANCIERAS), ...(puede(a, "comercial.leer") ? [] : COMERCIALES)];
-  // La adjudicación lleva el total del presupuesto: su detalle solo se muestra con permiso comercial.
-  const cambios = puede(a, "comercial.leer") ? sql`x.cambios` : sql`case when x.accion = 'proyecto.adjudicar' then null else x.cambios end`;
+  const v = eventosVisibles(a);
   return paginar<FilaActividad>(sql`
-    select x.id::text, x.actor_tipo, x.actor_nombre, x.accion, x.entidad, x.resumen, ${cambios} as cambios, x.creado_en, p.codigo, x.proyecto_id, count(*) over() as total_filas from auditoria x left join proyectos p on p.id = x.proyecto_id
+    select x.id::text, x.actor_tipo, x.actor_nombre, x.accion, x.entidad, ${v.resumen} as resumen, ${v.cambios} as cambios, x.creado_en, p.codigo, x.proyecto_id, count(*) over() as total_filas from auditoria x left join proyectos p on p.id = x.proyecto_id
     where x.organizacion_id = ${a.organizacionId} and ${f.proyectoId ? sql`x.proyecto_id = ${f.proyectoId}` : sql`true`} and ${f.actorTipo ? sql`x.actor_tipo = ${f.actorTipo}` : sql`true`} and ${f.entidad ? sql`x.entidad = ${f.entidad}` : sql`true`}
-      and ${ocultas.length ? sql`x.entidad not in (${sql.join(ocultas.map((o) => sql`${o}`), sql`, `)})` : sql`true`} and ${contiene(sql`x.resumen || ' ' || x.actor_nombre`, f.q)} order by x.id desc`, f.pagina, f.porPagina);
+      and ${v.donde} and ${contiene(sql`${v.resumen} || ' ' || x.actor_nombre`, f.q)} order by x.id desc`, f.pagina, f.porPagina);
 }
 
 /* ---------- Propuestas (aprobaciones) ---------- */
@@ -75,7 +72,9 @@ export const TIPOS_PROPUESTA: Record<string, TipoPropuesta> = {
   "tarea.actualizar": { nombre: "Modificar una tarea", permiso: "tareas.editar", proyecto: proyectoDe("tareas"), esquema: z.looseObject({ tareaId: zId, titulo: zTexto(300) }), ejecutar: (a, { tareaId, ...d }) => actualizarTarea(a, String(tareaId), d) },
   "cuota.reprogramar": { nombre: "Reprogramar una cuota", permiso: "finanzas.editar", proyecto: proyectoDe("cuotas"), esquema: z.strictObject({ cuotaId: zId, fechaPrevista: z.iso.date(), motivo: zTexto(300) }), ejecutar: (a, { cuotaId, ...d }) => reprogramarCuota(a, String(cuotaId), d) },
 };
-export async function crearPropuesta(a: Actor, entrada: unknown) {
+/** Una propuesta se ve con el permiso del área a la que afecta. */
+const visibilidadPropuesta = (tipo: string, proyectoId: string | null): Permiso => (TIPOS_PROPUESTA[tipo]!.permiso.startsWith("finanzas.") ? "finanzas.leer" : proyectoId ? "proyectos.leer" : "direccion.leer");
+export const crearPropuesta = operacion("direccion.crearPropuesta", async (a: Actor, entrada: unknown) => {
   exigir(a, "propuestas.crear");
   const d = validar(z.object({ tipo: z.enum(Object.keys(TIPOS_PROPUESTA) as [string, ...string[]], "Tipo de propuesta no admitido."), datos: z.record(z.string(), z.unknown()), justificacion: zTexto(2000) }), entrada);
   const tipo = TIPOS_PROPUESTA[d.tipo]!;
@@ -85,10 +84,10 @@ export async function crearPropuesta(a: Actor, entrada: unknown) {
   if (proyectoId) await exigirProyecto(a, proyectoId); else exigir(a, "direccion.leer");
   return enTransaccion(async () => {
     const [p] = await bd().insert(t.propuestas).values({ organizacionId: a.organizacionId, tipo: d.tipo, proyectoId, datos, justificacion: d.justificacion, actorTipo: a.tipo, actorId: a.id, actorNombre: a.nombre }).returning();
-    await auditar(a, { accion: "propuesta.crear", entidad: "propuesta", entidadId: p!.id, proyectoId, resumen: `Propuso: ${tipo.nombre.toLowerCase()}`, cambios: { justificacion: d.justificacion } });
+    await auditar(a, { accion: "propuesta.crear", entidad: "propuesta", entidadId: p!.id, proyectoId, visibilidad: visibilidadPropuesta(d.tipo, proyectoId), resumen: `Propuso: ${tipo.nombre.toLowerCase()}`, cambios: { justificacion: d.justificacion } });
     return p!;
   });
-}
+});
 export async function obtenerPropuesta(a: Actor, id: string) {
   const [p] = z.uuid().safeParse(id).success ? await bd().select().from(t.propuestas).where(and(eq(t.propuestas.id, id), eq(t.propuestas.organizacionId, a.organizacionId))) : [];
   if (!p || (!puede(a, "direccion.leer") && p.actorId !== a.id)) throw new ErrorNoEncontrado("La propuesta");
@@ -102,7 +101,7 @@ export async function listarPropuestas(a: Actor, f: { estado?: string; pagina?: 
     from propuestas x left join proyectos p on p.id = x.proyecto_id left join usuarios u on u.id = x.resuelta_por where x.organizacion_id = ${a.organizacionId} and ${f.estado ? sql`x.estado = ${f.estado}` : sql`true`} order by (x.estado = 'pendiente') desc, x.creado_en desc`, f.pagina);
 }
 /** Una persona resuelve. Se ejecuta con SUS permisos y en la misma transacción: si falla, la propuesta sigue pendiente. */
-export async function resolverPropuesta(a: Actor, id: string, entrada: unknown) {
+export const resolverPropuesta = operacion("direccion.resolverPropuesta", async (a: Actor, id: string, entrada: unknown) => {
   exigir(a, "direccion.aprobar");
   if (a.tipo !== "usuario") throw new ErrorNegocio("Solo una persona puede resolver propuestas.");
   const d = validar(z.object({ aprobar: z.boolean(), resolucion: zTextoOpcional(500) }), entrada);
@@ -113,9 +112,9 @@ export async function resolverPropuesta(a: Actor, id: string, entrada: unknown) 
     const tipo = TIPOS_PROPUESTA[p.tipo]!;
     if (d.aprobar) { exigir(a, tipo.permiso); await tipo.ejecutar(a, p.datos); }
     await bd().update(t.propuestas).set({ estado: d.aprobar ? "aprobada" : "rechazada", resueltaPor: usuarioId(a), resueltaEn: new Date(), resolucion: d.resolucion }).where(eq(t.propuestas.id, id));
-    await auditar(a, { accion: d.aprobar ? "propuesta.aprobar" : "propuesta.rechazar", entidad: "propuesta", entidadId: id, proyectoId: p.proyectoId, resumen: `${d.aprobar ? "Aprobó" : "Rechazó"} la propuesta de ${p.actorNombre}: ${tipo.nombre.toLowerCase()}`, cambios: { propuestaPor: { tipo: p.actorTipo, nombre: p.actorNombre }, resolucion: d.resolucion } });
+    await auditar(a, { accion: d.aprobar ? "propuesta.aprobar" : "propuesta.rechazar", entidad: "propuesta", entidadId: id, proyectoId: p.proyectoId, visibilidad: visibilidadPropuesta(p.tipo, p.proyectoId), resumen: `${d.aprobar ? "Aprobó" : "Rechazó"} la propuesta de ${p.actorNombre}: ${tipo.nombre.toLowerCase()}`, cambios: { propuestaPor: { tipo: p.actorTipo, nombre: p.actorNombre }, resolucion: d.resolucion } });
   });
-}
+});
 
 /* ---------- Búsqueda ---------- */
 export async function buscar(a: Actor, q: string) {

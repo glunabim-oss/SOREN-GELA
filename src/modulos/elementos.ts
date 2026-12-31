@@ -1,12 +1,13 @@
 import { sql } from "drizzle-orm";
 import { z } from "zod";
+import { operacion } from "@/contratos/operacion";
 import { bd } from "@/datos/conexion";
 import * as t from "@/datos/esquema";
 import { ErrorNoEncontrado, ErrorPermiso } from "@/dominio/errores";
 import { obtenerCliente, obtenerOportunidad } from "./comercial";
 import type { FilaActividad } from "./direccion";
 import { leerGasto, obtenerCuota } from "./finanzas";
-import { type Actor, exigir, exigirProyecto, filas, puede, usuarioId, validar, zTexto } from "./nucleo";
+import { type Actor, eventosVisibles, exigir, exigirProyecto, filas, usuarioId, validar, zTexto } from "./nucleo";
 import { leerEntregable, leerTarea } from "./operaciones";
 
 /** Lo que tiene en común el panel de cualquier registro: conversación e historial. Leerlos exige poder ver el registro. */
@@ -22,12 +23,12 @@ const REGISTROS = {
 export type Registro = keyof typeof REGISTROS;
 const registro = (r: string) => { if (!Object.hasOwn(REGISTROS, r)) throw new ErrorNoEncontrado("El registro"); return REGISTROS[r as Registro]; };
 
-export async function comentar(a: Actor, tipo: string, id: string, texto: unknown) {
+export const comentar = operacion("elementos.comentar", async (a: Actor, tipo: string, id: string, texto: unknown) => {
   const autorId = usuarioId(a), r = registro(tipo);
   if (!autorId) throw new ErrorPermiso("Solo una persona puede escribir en la conversación.");
   await r.ver(a, id);
   await bd().insert(t.comentarios).values({ organizacionId: a.organizacionId, [r.campo]: id, texto: validar(z.object({ texto: zTexto(4000) }), { texto }).texto, autorId });
-}
+});
 export async function comentariosDe(a: Actor, tipo: Registro, id: string) {
   const r = registro(tipo);
   await r.ver(a, id);
@@ -41,8 +42,7 @@ export async function contarComentarios(a: Actor, tipo: Registro): Promise<Recor
 }
 export async function historialDe(a: Actor, tipo: Registro, id: string) {
   await registro(tipo).ver(a, id);
-  // La adjudicación lleva el total del presupuesto: su detalle solo se muestra con permiso comercial.
-  const cambios = puede(a, "comercial.leer") ? sql`x.cambios` : sql`case when x.accion = 'proyecto.adjudicar' then null else x.cambios end`;
-  return filas<FilaActividad>(sql`select x.id::text, x.actor_tipo, x.actor_nombre, x.accion, x.entidad, x.resumen, ${cambios} as cambios, x.creado_en, null as codigo, x.proyecto_id
-    from auditoria x where x.organizacion_id = ${a.organizacionId} and x.entidad = ${tipo} and x.entidad_id = ${id} order by x.id desc limit 100`);
+  const v = eventosVisibles(a);
+  return filas<FilaActividad>(sql`select x.id::text, x.actor_tipo, x.actor_nombre, x.accion, x.entidad, ${v.resumen} as resumen, ${v.cambios} as cambios, x.creado_en, null as codigo, x.proyecto_id
+    from auditoria x where x.organizacion_id = ${a.organizacionId} and x.entidad = ${tipo} and x.entidad_id = ${id} and ${v.donde} order by x.id desc limit 100`);
 }

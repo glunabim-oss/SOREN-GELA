@@ -1,9 +1,10 @@
 import { and, desc, eq, lte, sql } from "drizzle-orm";
 import { z } from "zod";
+import { operacion } from "@/contratos/operacion";
 import { bd, enTransaccion, restriccionViolada } from "@/datos/conexion";
 import * as t from "@/datos/esquema";
 import { estadoCuota, type EstadoCuota } from "@/dominio/cuotas";
-import { aTexto, aUnidades, clpAUf, formatear, importe, proporcion, repartir, sumaCien, ufAClp, type Moneda } from "@/dominio/dinero";
+import { aTexto, aUnidades, clpAUf, formatear, importe, netoDeParcial, repartirAcumulado, sumaCien, ufAClp, type Moneda } from "@/dominio/dinero";
 import { ErrorConflicto, ErrorNegocio, ErrorNoEncontrado, ErrorValidacion } from "@/dominio/errores";
 import { claves, etiqueta, exigirTransicion, GASTO } from "@/dominio/estados";
 import { hoy } from "@/dominio/fechas";
@@ -40,7 +41,7 @@ export async function obtenerCuota(a: Actor, id: string): Promise<FilaCuota> {
   if (!q) throw new ErrorNoEncontrado("La cuota");
   return completar(q);
 }
-export async function reprogramarCuota(a: Actor, id: string, entrada: unknown) {
+export const reprogramarCuota = operacion("finanzas.reprogramarCuota", async (a: Actor, id: string, entrada: unknown) => {
   exigir(a, "finanzas.editar");
   const d = validar(z.object({ fechaPrevista: zFecha, motivo: zTexto(300) }), entrada);
   await enTransaccion(async () => {
@@ -49,7 +50,7 @@ export async function reprogramarCuota(a: Actor, id: string, entrada: unknown) {
     await bd().update(t.cuotas).set({ fechaPrevista: d.fechaPrevista }).where(eq(t.cuotas.id, id));
     await auditar(a, { accion: "cuota.reprogramar", entidad: "cuota", entidadId: id, proyectoId: q.proyecto_id, resumen: `Reprogramó la cuota ${q.numero} de ${q.codigo}`, cambios: { fechaPrevista: { antes: q.fecha_prevista, despues: d.fechaPrevista }, motivo: d.motivo } });
   });
-}
+});
 
 /* ---------- Cobros ---------- */
 const zCobro = z.object({
@@ -61,7 +62,7 @@ const zCobro = z.object({
  * Registra dinero recibido y lo aplica a una o más cuotas del mismo cliente.
  * Bloquea las cuotas: dos cobros simultáneos no pueden superar el saldo.
  */
-export async function registrarCobro(a: Actor, entrada: unknown) {
+export const registrarCobro = operacion("finanzas.registrarCobro", async (a: Actor, entrada: unknown) => {
   exigir(a, "finanzas.editar");
   const d = validar(zCobro, entrada);
   if (d.fecha > hoy()) throw new ErrorValidacion({ fecha: "Un cobro real no puede tener fecha futura." });
@@ -102,12 +103,12 @@ export async function registrarCobro(a: Actor, entrada: unknown) {
     if (restriccionViolada(e) === "cobros_referencia_unica") throw new ErrorConflicto("Ya hay un cobro de este cliente con el mismo origen y referencia.", { referencia: "Esta referencia ya fue registrada." });
     throw e;
   });
-}
+});
 async function exigirRespaldo(a: Actor, documentoId: string) {
   const [doc] = await bd().select().from(t.documentos).where(and(eq(t.documentos.id, documentoId), eq(t.documentos.organizacionId, a.organizacionId), eq(t.documentos.ambito, "finanzas")));
   if (!doc) throw new ErrorValidacion({ documentoId: "Elige un respaldo financiero de este proyecto." });
 }
-export async function vincularRespaldo(a: Actor, cobroId: string, documentoId: string) {
+export const vincularRespaldo = operacion("finanzas.vincularRespaldo", async (a: Actor, cobroId: string, documentoId: string) => {
   exigir(a, "finanzas.editar");
   await exigirRespaldo(a, validar(zId, documentoId));
   await enTransaccion(async () => {
@@ -115,8 +116,8 @@ export async function vincularRespaldo(a: Actor, cobroId: string, documentoId: s
     if (!c) throw new ErrorNoEncontrado("El cobro");
     await auditar(a, { accion: "cobro.respaldar", entidad: "cobro", entidadId: cobroId, resumen: `Vinculó el respaldo del cobro ${c.referencia}` });
   });
-}
-export async function anularCobro(a: Actor, id: string, entrada: unknown) {
+});
+export const anularCobro = operacion("finanzas.anularCobro", async (a: Actor, id: string, entrada: unknown) => {
   exigir(a, "finanzas.editar");
   const { motivo } = validar(z.object({ motivo: zTexto(500) }), entrada);
   await enTransaccion(async () => {
@@ -126,10 +127,11 @@ export async function anularCobro(a: Actor, id: string, entrada: unknown) {
     const [l] = await filas<{ proyecto_id: string }>(sql`select l.proyecto_id from liquidaciones l join cobro_aplicaciones a on a.id = l.aplicacion_id where a.cobro_id = ${id} limit 1`);
     if (l) throw new ErrorNegocio("El cobro ya fue distribuido entre participantes. Su reversa requiere revisión manual.", "cobro_distribuido");
     await bd().update(t.cobros).set({ anuladoEn: new Date(), anuladoMotivo: motivo }).where(eq(t.cobros.id, id));
-    const [p] = await filas<{ proyecto_id: string }>(sql`select q.proyecto_id from cobro_aplicaciones a join cuotas q on q.id = a.cuota_id where a.cobro_id = ${id} limit 1`);
-    await auditar(a, { accion: "cobro.anular", entidad: "cobro", entidadId: id, proyectoId: p?.proyecto_id, resumen: `Anuló el cobro ${c.referencia} de ${formatear(c.monto, c.moneda as Moneda)}`, cambios: { motivo } });
+    // Un cobro puede pagar cuotas de varios proyectos: la anulación queda en la historia de cada uno.
+    const tocados = await filas<{ proyecto_id: string }>(sql`select distinct q.proyecto_id from cobro_aplicaciones a join cuotas q on q.id = a.cuota_id where a.cobro_id = ${id}`);
+    for (const p of tocados) await auditar(a, { accion: "cobro.anular", entidad: "cobro", entidadId: id, proyectoId: p.proyecto_id, resumen: `Anuló el cobro ${c.referencia} de ${formatear(c.monto, c.moneda as Moneda)}`, cambios: { motivo } });
   });
-}
+});
 export interface FilaCobro { id: string; aplicacion_id: string; fecha: string; moneda: Moneda; monto: string; monto_cuota: string; cuota_moneda: Moneda; origen: string; referencia: string; documento_id: string | null; anulado: boolean; anulado_motivo: string | null; cliente: string; proyecto_id: string; codigo: string; cuota: number; liquidacion_id: string | null; uf_valor: string | null; uf_fuente: string | null }
 export async function listarCobros(a: Actor, f: { q?: string; proyectoId?: string; situacion?: string; desde?: string; hasta?: string; pagina?: number; porPagina?: number } = {}) {
   exigir(a, "finanzas.leer");
@@ -144,7 +146,7 @@ export async function listarCobros(a: Actor, f: { q?: string; proyectoId?: strin
 
 /* ---------- Acuerdos y liquidaciones ---------- */
 export const listarParticipantes = async (a: Actor) => { exigir(a, "finanzas.leer"); return bd().select().from(t.participantes).where(and(eq(t.participantes.organizacionId, a.organizacionId), sql`${t.participantes.archivadoEn} is null`)).orderBy(t.participantes.nombre); };
-export async function crearParticipante(a: Actor, entrada: unknown) {
+export const crearParticipante = operacion("finanzas.crearParticipante", async (a: Actor, entrada: unknown) => {
   exigir(a, "finanzas.editar");
   const d = validar(z.object({ nombre: zTexto(120), tipo: z.enum(["persona", "empresa"]) }), entrada);
   return enTransaccion(async () => {
@@ -152,9 +154,9 @@ export async function crearParticipante(a: Actor, entrada: unknown) {
     await auditar(a, { accion: "participante.crear", entidad: "participante", entidadId: p!.id, resumen: `Agregó al participante ${d.nombre}` });
     return p!;
   }).catch((e) => { if (restriccionViolada(e) === "participantes_nombre_unico") throw new ErrorConflicto("Ya existe un participante con ese nombre.", { nombre: "Ya existe." }); throw e; });
-}
+});
 /** Nueva versión del acuerdo de reparto. Las anteriores se conservan y siguen rigiendo los cobros de su período. */
-export async function crearAcuerdo(a: Actor, proyectoId: string, entrada: unknown) {
+export const crearAcuerdo = operacion("finanzas.crearAcuerdo", async (a: Actor, proyectoId: string, entrada: unknown) => {
   exigir(a, "finanzas.editar");
   const p = await exigirProyecto(a, proyectoId);
   const d = validar(z.object({ vigenteDesde: zFecha, notas: zTextoOpcional(500), partes: z.array(z.object({ participanteId: zId, porcentaje: zPuntos })).min(1, "Agrega al menos un participante.").max(30) }), entrada);
@@ -170,7 +172,7 @@ export async function crearAcuerdo(a: Actor, proyectoId: string, entrada: unknow
     await bd().insert(t.acuerdoPartes).values(d.partes.map((x) => ({ ...x, acuerdoId: ac!.id })));
     await auditar(a, { accion: "acuerdo.crear", entidad: "acuerdo", entidadId: ac!.id, proyectoId, resumen: `Definió la versión ${ac!.version} del reparto de ${p.codigo}`, cambios: { vigenteDesde: d.vigenteDesde, partes: d.partes } });
   });
-}
+});
 export async function acuerdosDe(a: Actor, proyectoId: string) {
   exigir(a, "finanzas.leer");
   await exigirProyecto(a, proyectoId);
@@ -179,13 +181,16 @@ export async function acuerdosDe(a: Actor, proyectoId: string) {
       (select json_agg(json_build_object('participante', p.nombre, 'porcentaje', ap.porcentaje::text) order by ap.porcentaje desc, p.nombre) from acuerdo_partes ap join participantes p on p.id = ap.participante_id where ap.acuerdo_id = ac.id) as partes
     from acuerdos ac where ac.proyecto_id = ${proyectoId} order by ac.version desc`);
 }
-/** Reparte el NETO de un cobro real según el acuerdo vigente en la fecha del cobro. Una sola vez por cobro aplicado. */
-export async function distribuirCobro(a: Actor, aplicacionId: string) {
+/**
+ * Reparte el NETO de un cobro real según el acuerdo vigente en la fecha del cobro. Una sola vez por cobro aplicado.
+ * El neto y cada parte se calculan sobre lo acumulado de la cuota: los parciales suman exactamente lo pactado, en cualquier orden.
+ */
+export const distribuirCobro = operacion("finanzas.distribuirCobro", async (a: Actor, aplicacionId: string) => {
   exigir(a, "finanzas.editar");
   return enTransaccion(async () => {
-    const [x] = z.uuid().safeParse(aplicacionId).success ? await filas<{ cobro_id: string; moneda: Moneda; fecha: string; anulado: boolean; monto_cobro: string; proyecto_id: string; neto: string; total: string; codigo: string }>(sql`
-      select c.id as cobro_id, c.moneda, c.fecha::text, c.anulado_en is not null as anulado, ap.monto_cobro, q.proyecto_id, q.neto_pactado as neto, q.total_pactado as total, p.codigo
-      from cobro_aplicaciones ap join cobros c on c.id = ap.cobro_id join cuotas q on q.id = ap.cuota_id join proyectos p on p.id = q.proyecto_id where ap.id = ${aplicacionId} and c.organizacion_id = ${a.organizacionId} for update of c`) : [];
+    const [x] = z.uuid().safeParse(aplicacionId).success ? await filas<{ cobro_id: string; moneda: Moneda; fecha: string; anulado: boolean; monto_cobro: string; cuota_id: string; proyecto_id: string; neto: string; total: string; codigo: string }>(sql`
+      select c.id as cobro_id, c.moneda, c.fecha::text, c.anulado_en is not null as anulado, ap.monto_cobro, q.id as cuota_id, q.proyecto_id, q.neto_pactado as neto, q.total_pactado as total, p.codigo
+      from cobro_aplicaciones ap join cobros c on c.id = ap.cobro_id join cuotas q on q.id = ap.cuota_id join proyectos p on p.id = q.proyecto_id where ap.id = ${aplicacionId} and c.organizacion_id = ${a.organizacionId} for update of c, q`) : [];
     if (!x) throw new ErrorNoEncontrado("El cobro");
     if (x.anulado) throw new ErrorNegocio("El cobro está anulado: no se distribuye.");
     const [existente] = await bd().select().from(t.liquidaciones).where(eq(t.liquidaciones.aplicacionId, aplicacionId));
@@ -193,15 +198,19 @@ export async function distribuirCobro(a: Actor, aplicacionId: string) {
     const [ac] = await bd().select().from(t.acuerdos).where(and(eq(t.acuerdos.proyectoId, x.proyecto_id), lte(t.acuerdos.vigenteDesde, x.fecha))).orderBy(desc(t.acuerdos.vigenteDesde)).limit(1);
     if (!ac) throw new ErrorNegocio(`${x.codigo} no tiene un acuerdo de reparto vigente al ${x.fecha}. Defínelo en las finanzas del proyecto.`, "sin_acuerdo");
     const partes = await bd().select().from(t.acuerdoPartes).where(eq(t.acuerdoPartes.acuerdoId, ac.id)).orderBy(desc(t.acuerdoPartes.porcentaje), t.acuerdoPartes.participanteId);
-    const base = proporcion(aUnidades(x.monto_cobro), aUnidades(x.neto), aUnidades(x.total), x.moneda);
-    const montos = repartir(base, partes.map((p) => p.porcentaje), x.moneda);
+    // La cuota está bloqueada: dos distribuciones simultáneas de la misma cuota se calculan una después de la otra.
+    const [previo] = await filas<{ cobrado: string; neto: string }>(sql`select coalesce(sum(ap.monto_cobro), 0)::numeric(18,4) as cobrado, coalesce(sum(l.base_neta), 0)::numeric(18,4) as neto from liquidaciones l join cobro_aplicaciones ap on ap.id = l.aplicacion_id where ap.cuota_id = ${x.cuota_id} and l.moneda = ${x.moneda}`);
+    const yaRepartido = new Map((await filas<{ id: string; monto: string }>(sql`select lp.participante_id as id, sum(lp.monto_correspondiente)::numeric(18,4) as monto from liquidacion_partes lp join liquidaciones l on l.id = lp.liquidacion_id join cobro_aplicaciones ap on ap.id = l.aplicacion_id
+      where ap.cuota_id = ${x.cuota_id} and l.moneda = ${x.moneda} and l.acuerdo_id = ${ac.id} group by lp.participante_id`)).map((r) => [r.id, aUnidades(r.monto)]));
+    const base = netoDeParcial({ monto: aUnidades(x.monto_cobro), cobradoPrevio: aUnidades(previo!.cobrado), netoPrevio: aUnidades(previo!.neto), netoPactado: aUnidades(x.neto), totalPactado: aUnidades(x.total) }, x.moneda);
+    const montos = repartirAcumulado(base, partes.map((p) => p.porcentaje), partes.map((p) => yaRepartido.get(p.participanteId) ?? 0n), x.moneda);
     const [l] = await bd().insert(t.liquidaciones).values({ organizacionId: a.organizacionId, proyectoId: x.proyecto_id, aplicacionId, acuerdoId: ac.id, moneda: x.moneda, baseNeta: aTexto(base), creadoPor: usuarioId(a) }).returning();
     await bd().insert(t.liquidacionPartes).values(partes.map((p, i) => ({ liquidacionId: l!.id, participanteId: p.participanteId, porcentaje: p.porcentaje, montoCorrespondiente: aTexto(montos[i]!) })));
     await auditar(a, { accion: "liquidacion.crear", entidad: "liquidacion", entidadId: l!.id, proyectoId: x.proyecto_id, resumen: `Distribuyó ${formatear(base, x.moneda)} netos de ${x.codigo}`, cambios: { acuerdo: ac.version } });
     return { id: l!.id, yaExistia: false };
   });
-}
-export async function pagarParticipante(a: Actor, parteId: string, entrada: unknown) {
+});
+export const pagarParticipante = operacion("finanzas.pagarParticipante", async (a: Actor, parteId: string, entrada: unknown) => {
   exigir(a, "finanzas.liquidar");
   const d = validar(z.object({ fecha: zFecha, monto: zImporte, referencia: zTexto(120) }), entrada);
   if (d.fecha > hoy()) throw new ErrorValidacion({ fecha: "Un pago realizado no puede tener fecha futura." });
@@ -217,7 +226,7 @@ export async function pagarParticipante(a: Actor, parteId: string, entrada: unkn
     await bd().insert(t.liquidacionPagos).values({ parteId, fecha: d.fecha, monto: aTexto(monto), referencia: d.referencia, registradoPor: usuarioId(a) });
     await auditar(a, { accion: "liquidacion.pagar", entidad: "liquidacion", entidadId: parteId, proyectoId: x.proyecto_id, resumen: `Liquidó ${formatear(monto, x.moneda)} a ${x.participante}`, cambios: { fecha: d.fecha, referencia: d.referencia } });
   }).catch((e) => { if (restriccionViolada(e) === "liquidacion_pagos_referencia") throw new ErrorConflicto("Esa referencia ya fue registrada para este participante.", { referencia: "Ya registrada." }); throw e; });
-}
+});
 export interface FilaParte { id: string; liquidacion_id: string; participante: string; porcentaje: string; corresponde: string; liquidado: string; moneda: Moneda; base_neta: string; proyecto_id: string; codigo: string; cuota: number; fecha_cobro: string; acuerdo: number }
 export async function listarLiquidaciones(a: Actor, f: { proyectoId?: string; participanteId?: string; pendientes?: boolean; pagina?: number; porPagina?: number } = {}) {
   exigir(a, "finanzas.leer");
@@ -230,7 +239,7 @@ export async function listarLiquidaciones(a: Actor, f: { proyectoId?: string; pa
 }
 
 /* ---------- Gastos y caja ---------- */
-export async function crearGasto(a: Actor, entrada: unknown) {
+export const crearGasto = operacion("finanzas.crearGasto", async (a: Actor, entrada: unknown) => {
   exigir(a, "finanzas.editar");
   const d = validar(z.object({ tipo: z.enum(["proyecto", "fijo", "rendicion"]), concepto: zTexto(200), proyectoId: zIdOpcional, participanteId: zIdOpcional, moneda: zMoneda, monto: zImporte, fecha: zFecha, vence: zFechaOpcional }), entrada);
   if (d.tipo === "proyecto" && !d.proyectoId) throw new ErrorValidacion({ proyectoId: "Indica a qué proyecto corresponde." });
@@ -242,7 +251,7 @@ export async function crearGasto(a: Actor, entrada: unknown) {
     const [g] = await bd().insert(t.gastos).values({ ...d, monto, organizacionId: a.organizacionId, creadoPor: usuarioId(a) }).returning();
     await auditar(a, { accion: "gasto.crear", entidad: "gasto", entidadId: g!.id, proyectoId: d.proyectoId, resumen: `Registró el gasto "${d.concepto}" por ${formatear(monto, d.moneda)}` });
   });
-}
+});
 export async function leerGasto(a: Actor, id: string) {
   exigir(a, "finanzas.leer");
   const [g] = z.uuid().safeParse(id).success ? await bd().select().from(t.gastos).where(and(eq(t.gastos.id, id), eq(t.gastos.organizacionId, a.organizacionId))) : [];
@@ -250,7 +259,7 @@ export async function leerGasto(a: Actor, id: string) {
   return g;
 }
 /** Solo la descripción y el vencimiento, y mientras no esté pagado ni rechazado. El importe no se corrige: se rechaza y se registra otro. */
-export async function actualizarGasto(a: Actor, id: string, entrada: unknown) {
+export const actualizarGasto = operacion("finanzas.actualizarGasto", async (a: Actor, id: string, entrada: unknown) => {
   exigir(a, "finanzas.editar");
   const d = validarParcial(z.object({ concepto: zTexto(200), vence: zFechaOpcional }), entrada);
   await enTransaccion(async () => {
@@ -260,8 +269,8 @@ export async function actualizarGasto(a: Actor, id: string, entrada: unknown) {
     await bd().update(t.gastos).set(d).where(eq(t.gastos.id, id));
     await auditar(a, { accion: "gasto.actualizar", entidad: "gasto", entidadId: id, proyectoId: g.proyectoId, resumen: `Actualizó el gasto "${d.concepto ?? g.concepto}"`, cambios: diferencias(g, d) });
   });
-}
-export async function cambiarEstadoGasto(a: Actor, id: string, entrada: unknown) {
+});
+export const cambiarEstadoGasto = operacion("finanzas.cambiarEstadoGasto", async (a: Actor, id: string, entrada: unknown) => {
   exigir(a, "finanzas.editar");
   const d = validar(z.object({ estado: z.enum(claves(GASTO)), fecha: zFechaOpcional, referencia: zTextoOpcional(120) }), entrada);
   await enTransaccion(async () => {
@@ -275,7 +284,7 @@ export async function cambiarEstadoGasto(a: Actor, id: string, entrada: unknown)
     await bd().update(t.gastos).set({ estado: d.estado, ...(d.estado === "pagado" ? { pagadoFecha: d.fecha, pagadoReferencia: d.referencia } : {}) }).where(eq(t.gastos.id, id));
     await auditar(a, { accion: "gasto.estado", entidad: "gasto", entidadId: id, proyectoId: g.proyectoId, resumen: `Pasó "${g.concepto}" a ${etiqueta(d.estado)}`, cambios: { estado: { antes: g.estado, despues: d.estado } } });
   });
-}
+});
 export async function listarGastos(a: Actor, f: { q?: string; tipo?: string; estado?: string; pagina?: number; porPagina?: number } = {}) {
   exigir(a, "finanzas.leer");
   return paginar<{ id: string; tipo: string; concepto: string; codigo: string | null; proyecto_id: string | null; participante: string | null; moneda: Moneda; monto: string; fecha: string; vence: string | null; estado: string; pagado_fecha: string | null; pagado_referencia: string | null }>(sql`

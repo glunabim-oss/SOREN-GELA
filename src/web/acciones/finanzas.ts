@@ -1,6 +1,7 @@
 "use server";
 import { subirArchivo } from "@/modulos/documentos";
 import * as z from "@/modulos/finanzas";
+import { informarFallo } from "@/modulos/incidentes";
 import { exigir } from "@/modulos/nucleo";
 import { archivoDe } from "../archivo";
 import { campos, ejecutar, lista, numero, puntosDe, texto } from "../ejecutar";
@@ -14,7 +15,7 @@ export const registrarCobro = async (cuotaId: string, proyectoId: string, f: For
   const archivo = await archivoDe(f);
   if (archivo) {
     try { const doc = await subirArchivo(a, { titulo: `Respaldo ${c.referencia}`, categoria: "respaldo", ambito: "finanzas", proyectoId }, archivo); await z.vincularRespaldo(a, c.id, doc.documentoId); }
-    catch (e) { console.error("[cobro] respaldo no guardado:", e instanceof Error ? e.message : e); return "Cobro registrado, pero el respaldo no se pudo guardar. Adjúntalo desde Cobros."; }
+    catch (e) { await informarFallo(e, { operacion: "documentos.subirArchivo" }); return "Cobro registrado, pero el respaldo no se pudo guardar. Adjúntalo desde Cobros."; }
   }
   return "Cobro registrado.";
 });

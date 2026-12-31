@@ -13,6 +13,7 @@ const DIBUJOS = {
   "/operaciones": <><path className="s" d="M2.500 7A2.500 2.500 0 0 1 5 4.500h4.200l2.300 2.500H19A2.500 2.500 0 0 1 21.500 9.500V17a2.500 2.500 0 0 1-2.500 2.500H5A2.500 2.500 0 0 1 2.500 17z" /><path className="f" d="M2.500 11h19v6a2.500 2.500 0 0 1-2.500 2.500H5A2.500 2.500 0 0 1 2.500 17z" /></>,
   "/direccion": <><rect className="s" x="3" y="3.500" width="18" height="17" rx="3" /><path className="f" d="M6.500 12.500h2.800v5H6.500zM10.600 9.500h2.800v8h-2.800zM14.700 6.500h2.800v11h-2.800z" /></>,
   "/documentos": <><path className="s" d="M5 5a2.500 2.500 0 0 1 2.500-2.500H13l6 6V19a2.500 2.500 0 0 1-2.500 2.500h-9A2.500 2.500 0 0 1 5 19z" /><path className="f" d="M13 2.500l6 6h-4.500A1.500 1.500 0 0 1 13 7zM8 12.500h8v1.800H8zM8 16.300h5.500v1.800H8z" /></>,
+  "/soporte": <><path className="s" d="M2 11h4.500l2.500-6 4 13 3-7H22v2.500h-4.300L13 23 8.700 9.500 8 11.500 7.800 13.500H2z" /><circle className="f" cx="18.500" cy="5" r="2.800" /></>,
   "/configuracion": <><path className="s" d="M3 6.500h18v2H3zM3 15.500h18v2H3z" /><circle className="f" cx="8.500" cy="7.500" r="3.300" /><circle className="f" cx="15.500" cy="16.500" r="3.300" /></>,
 };
 export function Dibujo({ de }: { de: string }) {

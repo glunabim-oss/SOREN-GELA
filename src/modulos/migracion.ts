@@ -1,12 +1,13 @@
 import { and, eq, sql } from "drizzle-orm";
 import { z } from "zod";
+import { operacion } from "@/contratos/operacion";
 import { bd, enTransaccion, restriccionViolada } from "@/datos/conexion";
 import * as t from "@/datos/esquema";
 import { esCodigoCanonico, extraerCodigo, limpiarCodigo, normalizarCodigo, tipoDesdeCodigo } from "@/dominio/codigos";
 import { leerCsv } from "@/dominio/csv";
 import { ErrorConflicto, ErrorNegocio, ErrorNoEncontrado, ErrorValidacion } from "@/dominio/errores";
 import { exigirCodigoLibre } from "./adjudicacion";
-import { sha256 } from "./identidad";
+import { sha256 } from "@/base/huella";
 import { type Actor, auditar, exigir, exigirProyecto, filas, usuarioId, validar, zId, zTexto } from "./nucleo";
 
 /**
@@ -34,7 +35,7 @@ export function interpretar(filasCsv: Record<string, string>[]): { fuente: strin
   }
   throw new ErrorValidacion({ archivo: "El archivo no tiene las columnas esperadas. Revisa los formatos admitidos en docs/migracion.md." });
 }
-export async function importar(a: Actor, archivo: string, texto: string) {
+export const importar = operacion("migracion.importar", async (a: Actor, archivo: string, texto: string) => {
   exigir(a, "configuracion.administrar");
   const filasCsv = leerCsv(texto);
   if (!filasCsv.length) throw new ErrorValidacion({ archivo: "El archivo no contiene filas." });
@@ -45,7 +46,7 @@ export async function importar(a: Actor, archivo: string, texto: string) {
     await auditar(a, { accion: "importacion.cargar", entidad: "importacion", entidadId: im!.id, resumen: `Cargó ${registros.length} registros de ${archivo} para revisión`, cambios: { fuente, totalFilas: filasCsv.length, excluidas } });
     return { id: im!.id, registros: registros.length, excluidas };
   }).catch((e) => { if (restriccionViolada(e) === "importaciones_archivo_unico") throw new ErrorConflicto("Este mismo archivo ya fue cargado.", { archivo: "Ya fue cargado." }); throw e; });
-}
+});
 
 export interface RegistroRevision { id: string; tablero_id: string; elemento_id: string; codigo: string | null; codigo_normalizado: string | null; nombre: string; estado_origen: string | null; cliente_origen: string | null; estado: string; nota: string | null; proyecto_id: string | null; proyecto_codigo: string | null; archivo: string; url: string | null }
 export interface GrupoRevision { clave: string; codigo: string | null; registros: RegistroRevision[]; conflictos: string[]; existente: { id: string; codigo: string; nombre: string } | null }
@@ -89,7 +90,7 @@ const zResolver = z.discriminatedUnion("accion", [
   z.object({ accion: z.literal("descartar"), nota: zTexto(500) }),
 ]);
 /** Resuelve UN registro por decisión explícita. No hay acción masiva ni fusión automática. */
-export async function conciliar(a: Actor, registroId: string, entrada: unknown) {
+export const conciliar = operacion("migracion.conciliar", async (a: Actor, registroId: string, entrada: unknown) => {
   exigir(a, "configuracion.administrar");
   const d = validar(zResolver, entrada);
   await enTransaccion(async () => {
@@ -120,5 +121,5 @@ export async function conciliar(a: Actor, registroId: string, entrada: unknown) 
     if (c === "proyectos_codigo_unico") throw new ErrorConflicto("Ese código ya identifica a otro proyecto.", { codigo: "Código en uso." });
     throw e;
   });
-}
+});
 export const referenciasDe = (a: Actor, proyectoId: string) => bd().select().from(t.referenciasExternas).where(and(eq(t.referenciasExternas.organizacionId, a.organizacionId), eq(t.referenciasExternas.entidadId, proyectoId)));

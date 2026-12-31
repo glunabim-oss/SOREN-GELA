@@ -1,14 +1,13 @@
-import { createHash, randomBytes, scrypt, timingSafeEqual, type ScryptOptions } from "node:crypto";
+import { randomBytes, scrypt, timingSafeEqual, type ScryptOptions } from "node:crypto";
 import { and, eq, gt, isNull, lt, sql } from "drizzle-orm";
 import { z } from "zod";
+import { nuevoToken, sha256 } from "@/base/huella";
+import { operacion } from "@/contratos/operacion";
 import { bd, enTransaccion, restriccionViolada } from "@/datos/conexion";
 import * as t from "@/datos/esquema";
 import { ErrorConflicto, ErrorNegocio, ErrorNoAutenticado, ErrorNoEncontrado, ErrorValidacion } from "@/dominio/errores";
 import { LISTA_ROLES, PERMISOS_SERVICIO, permisosDeRoles, type Permiso } from "@/dominio/permisos";
-import { type Actor, auditar, exigir, filas, usuarioId, validar, zTexto } from "./nucleo";
-
-export const sha256 = (v: string | Buffer) => createHash("sha256").update(v).digest("hex");
-export const nuevoToken = () => randomBytes(32).toString("base64url");
+import { type Actor, auditar, exigir, filas, registrarEvento, usuarioId, validar, zTexto } from "./nucleo";
 
 /* ---------- Claves ---------- */
 const PARAMETROS: ScryptOptions = { N: 2 ** 17, r: 8, p: 1, maxmem: 256 * 1024 * 1024 };
@@ -28,14 +27,14 @@ const zClave = z.string().min(12, "Usa al menos 12 caracteres.").max(200);
 export async function limitar(clave: string, maximo: number, minutos: number) {
   const desde = new Date(Date.now() - minutos * 60_000);
   const [r] = await bd().select({ n: sql<number>`count(*)::int` }).from(t.intentosAcceso).where(and(eq(t.intentosAcceso.clave, clave), gt(t.intentosAcceso.creadoEn, desde)));
-  if ((r?.n ?? 0) >= maximo) throw new ErrorNegocio(`Demasiados intentos. Espera ${minutos} minutos y vuelve a probar.`, "demasiados_intentos", 429);
+  if ((r?.n ?? 0) >= maximo) throw new ErrorNegocio(`Demasiados intentos. Espera ${minutos} minutos y vuelve a probar.`, "demasiados_intentos");
 }
 export const anotarIntento = (clave: string) => bd().insert(t.intentosAcceso).values({ clave });
 
 /* ---------- Sesiones ---------- */
 export const HORAS_SESION = 12;
 
-export async function iniciarSesion(correo: string, clave: string, ip: string): Promise<string> {
+export const iniciarSesion = operacion("identidad.iniciarSesion", async (correo: string, clave: string, ip: string): Promise<string> => {
   const c = correo.trim().toLowerCase();
   const [porCuenta, porIp] = [`cuenta:${c}`, `ip:${ip}`];
   await limitar(porCuenta, 8, 15);
@@ -53,9 +52,9 @@ export async function iniciarSesion(correo: string, clave: string, ip: string): 
   await bd().delete(t.intentosAcceso).where(eq(t.intentosAcceso.clave, porCuenta));
   const token = nuevoToken();
   await bd().insert(t.sesiones).values({ tokenHash: sha256(token), usuarioId: u.id, organizacionId: u.organizacionId, expiraEn: new Date(Date.now() + HORAS_SESION * 3_600_000) });
-  await bd().insert(t.auditoria).values({ organizacionId: u.organizacionId, actorTipo: "usuario", actorId: u.id, actorNombre: u.nombre, accion: "sesion.iniciar", entidad: "usuario", entidadId: u.id, resumen: "Inició sesión" });
+  await registrarEvento({ organizacionId: u.organizacionId, tipo: "usuario", id: u.id, nombre: u.nombre }, { accion: "sesion.iniciar", entidad: "usuario", entidadId: u.id, resumen: "Inició sesión" });
   return token;
-}
+});
 export const cerrarSesion = (token: string) => bd().delete(t.sesiones).where(eq(t.sesiones.tokenHash, sha256(token)));
 
 export interface Sesion { actor: Actor; correo: string; roles: string[]; debeCambiarClave: boolean; organizacion: { nombre: string; esDemostracion: boolean } }
@@ -76,7 +75,7 @@ export async function leerSesion(token: string): Promise<Sesion | null> {
   };
 }
 
-export async function cambiarClave(a: Actor, entrada: unknown) {
+export const cambiarClave = operacion("identidad.cambiarClave", async (a: Actor, entrada: unknown) => {
   const d = validar(z.object({ actual: z.string().min(1, "Escribe tu clave actual."), nueva: zClave, repetir: z.string() }), entrada);
   if (d.nueva !== d.repetir) throw new ErrorValidacion({ repetir: "Las claves no coinciden." });
   const [u] = await bd().select().from(t.usuarios).where(eq(t.usuarios.id, a.id!));
@@ -87,12 +86,12 @@ export async function cambiarClave(a: Actor, entrada: unknown) {
     await bd().delete(t.sesiones).where(eq(t.sesiones.usuarioId, u.id));
     await auditar(a, { accion: "usuario.cambiar_clave", entidad: "usuario", entidadId: u.id, resumen: "Cambió su clave" });
   });
-}
+});
 
 /* ---------- Usuarios ---------- */
 const zUsuario = z.object({ correo: z.email("Indica un correo válido."), nombre: zTexto(120), roles: z.array(z.enum(LISTA_ROLES)).min(1, "Asigna al menos un rol.") });
 
-export async function crearUsuario(a: Actor, entrada: unknown): Promise<{ id: string; claveInicial: string }> {
+export const crearUsuario = operacion("identidad.crearUsuario", async (a: Actor, entrada: unknown): Promise<{ id: string; claveInicial: string }> => {
   exigir(a, "configuracion.administrar");
   const d = validar(zUsuario, entrada);
   const claveInicial = randomBytes(12).toString("base64url");
@@ -108,9 +107,9 @@ export async function crearUsuario(a: Actor, entrada: unknown): Promise<{ id: st
     if (restriccionViolada(e) === "usuarios_correo_unico") throw new ErrorConflicto("Ya existe una cuenta con ese correo.", { correo: "Ya existe una cuenta con ese correo." });
     throw e;
   }
-}
+});
 
-export async function actualizarMembresia(a: Actor, entrada: unknown) {
+export const actualizarMembresia = operacion("identidad.actualizarMembresia", async (a: Actor, entrada: unknown) => {
   exigir(a, "configuracion.administrar");
   const d = validar(z.object({ usuarioId: z.uuid(), roles: zUsuario.shape.roles, activa: z.boolean() }), entrada);
   if (d.usuarioId === a.id && (!d.activa || !d.roles.includes("administrador"))) throw new ErrorNegocio("No puedes quitarte a ti mismo el acceso de administrador.");
@@ -120,7 +119,7 @@ export async function actualizarMembresia(a: Actor, entrada: unknown) {
     if (!d.activa) await bd().delete(t.sesiones).where(and(eq(t.sesiones.usuarioId, d.usuarioId), eq(t.sesiones.organizacionId, a.organizacionId)));
     await auditar(a, { accion: "usuario.actualizar", entidad: "usuario", entidadId: d.usuarioId, resumen: d.activa ? "Actualizó los roles de una cuenta" : "Desactivó una cuenta", cambios: { roles: d.roles, activa: d.activa } });
   });
-}
+});
 export async function listarUsuarios(a: Actor) {
   exigir(a, "configuracion.administrar");
   return filas<{ id: string; nombre: string; correo: string; roles: string[]; activa: boolean }>(sql`
@@ -128,7 +127,7 @@ export async function listarUsuarios(a: Actor) {
 }
 
 /* ---------- Credenciales de servicio ---------- */
-export async function crearCredencial(a: Actor, entrada: unknown): Promise<{ id: string; secreto: string }> {
+export const crearCredencial = operacion("identidad.crearCredencial", async (a: Actor, entrada: unknown): Promise<{ id: string; secreto: string }> => {
   exigir(a, "configuracion.administrar");
   const d = validar(z.object({ nombre: zTexto(80), permisos: z.array(z.enum(PERMISOS_SERVICIO)).min(1, "Elige al menos un permiso."), dias: z.coerce.number().int().min(1).max(365) }), entrada);
   const prefijo = randomBytes(6).toString("hex");
@@ -140,15 +139,15 @@ export async function crearCredencial(a: Actor, entrada: unknown): Promise<{ id:
     await auditar(a, { accion: "credencial.crear", entidad: "credencial", entidadId: c!.id, resumen: `Creó la credencial "${d.nombre}"`, cambios: { permisos: d.permisos, dias: d.dias } });
     return { id: c!.id, secreto: `soren_${prefijo}_${secreto}` };
   });
-}
-export async function revocarCredencial(a: Actor, id: string) {
+});
+export const revocarCredencial = operacion("identidad.revocarCredencial", async (a: Actor, id: string) => {
   exigir(a, "configuracion.administrar");
   await enTransaccion(async () => {
     const [c] = await bd().update(t.credencialesServicio).set({ revocadaEn: new Date() }).where(and(eq(t.credencialesServicio.id, id), eq(t.credencialesServicio.organizacionId, a.organizacionId), isNull(t.credencialesServicio.revocadaEn))).returning();
     if (!c) throw new ErrorNoEncontrado("La credencial");
     await auditar(a, { accion: "credencial.revocar", entidad: "credencial", entidadId: id, resumen: `Revocó la credencial "${c.nombre}"` });
   });
-}
+});
 export async function listarCredenciales(a: Actor) {
   if (!a.permisos.has("direccion.leer")) exigir(a, "configuracion.administrar");
   return bd().select({ id: t.credencialesServicio.id, nombre: t.credencialesServicio.nombre, prefijo: t.credencialesServicio.prefijo, permisos: t.credencialesServicio.permisos, expiraEn: t.credencialesServicio.expiraEn, revocadaEn: t.credencialesServicio.revocadaEn, ultimoUsoEn: t.credencialesServicio.ultimoUsoEn })

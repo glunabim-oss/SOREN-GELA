@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { nuevaOrg, proyectoAdjudicado } from "../escenario";
 import { bd, cerrarBd } from "@/datos/conexion";
 import { hoy } from "@/dominio/fechas";
 import * as com from "@/modulos/comercial";
@@ -8,10 +9,10 @@ import * as fin from "@/modulos/finanzas";
 import type { Actor } from "@/modulos/nucleo";
 import * as ops from "@/modulos/operaciones";
 import { agregarFila, editarCelda, editarVarias } from "@/modulos/tableros";
-import { totales, type Fila } from "@/ui/tablero/tipos";
 import { tableroCuotas, tableroLiquidaciones, tableroOportunidades, tableroPlan, tableroProyectos, tableroTareas } from "@/ui/tablero/definiciones";
-import { nuevaOrg, proyectoAdjudicado } from "./escenario";
+import { totales, type Fila } from "@/ui/tablero/tipos";
 
+/** Protege: que editar desde un tablero respete las mismas reglas que los formularios. */
 let e: Awaited<ReturnType<typeof nuevaOrg>>;
 let admin: Actor;
 beforeAll(async () => { e = await nuevaOrg(); admin = e.admin; });

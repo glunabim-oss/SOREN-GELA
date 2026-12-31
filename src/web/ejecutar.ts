@@ -1,33 +1,38 @@
 import "server-only";
-import { randomUUID } from "node:crypto";
 import { refresh } from "next/cache";
+import { headers } from "next/headers";
 import { leerNumeroLocal } from "@/dominio/dinero";
 import { ErrorNegocio, ErrorValidacion } from "@/dominio/errores";
+import { type Fallo, informarFallo } from "@/modulos/incidentes";
 import type { Actor } from "@/modulos/nucleo";
+import type { Superficie } from "@/observabilidad/contexto";
 import { sesionActual } from "./sesion";
+import { enSolicitud } from "./solicitud";
 
 export type Resultado =
   | { ok: true; mensaje?: string; ir?: string; revelar?: { titulo: string; valor: string; nota: string } }
   | { ok: false; error: string; campos?: Record<string, string>; codigo?: string };
 export type Exito = Omit<Extract<Resultado, { ok: true }>, "ok"> | string | void;
 
-export function aError(e: unknown): Extract<Resultado, { ok: false }> {
-  if (e instanceof ErrorNegocio) return { ok: false, error: e.message, campos: e.campos, codigo: e.codigo };
-  const id = randomUUID().slice(0, 8);
-  console.error(`[error ${id}]`, e instanceof Error ? (e.stack ?? e.message) : e);
-  return { ok: false, error: `Algo falló de nuestro lado y no se guardó nada. Vuelve a intentarlo; si persiste, informa el código ${id}.` };
+/** Los errores previstos se muestran como están; los técnicos, con un código que soporte puede rastrear. */
+async function aError(e: unknown): Promise<{ valor: Resultado; fallo: Fallo }> {
+  const f = await informarFallo(e);
+  if (!f.tecnico && e instanceof ErrorNegocio) return { fallo: f, valor: { ok: false, error: e.message, campos: e.campos, codigo: e.codigo } };
+  return { fallo: f, valor: { ok: false, codigo: f.codigo, error: `${f.mensaje ?? "Algo falló de nuestro lado y no se guardó nada. Vuelve a intentarlo."} Si persiste, informa el código ${f.correlacion.slice(0, 8)}.` } };
+}
+/** Acción sin sesión previa (ingreso, clave, portal). */
+export async function atender(superficie: Superficie, fn: () => Promise<Resultado>): Promise<Resultado> {
+  return enSolicitud(superficie, await headers(), async () => { try { return { valor: await fn() }; } catch (e) { return aError(e); } });
 }
 /** Envoltura de toda acción interna: exige sesión, traduce errores y refresca la vista. */
-export async function ejecutar(fn: (a: Actor) => Promise<Exito>): Promise<Resultado> {
-  try {
-    const s = await sesionActual();
-    if (!s) return { ok: false, error: "Tu sesión terminó. Abre SOREN en otra pestaña, ingresa y vuelve a enviar: lo que escribiste sigue aquí." };
-    if (s.debeCambiarClave) return { ok: false, error: "Primero debes cambiar tu clave inicial." };
-    const r = await fn(s.actor);
-    refresh();
-    return { ok: true, ...(typeof r === "string" ? { mensaje: r } : (r ?? {})) };
-  } catch (e) { return aError(e); }
-}
+export const ejecutar = (fn: (a: Actor) => Promise<Exito>): Promise<Resultado> => atender("gestion", async () => {
+  const s = await sesionActual();
+  if (!s) return { ok: false, error: "Tu sesión terminó. Abre SOREN en otra pestaña, ingresa y vuelve a enviar: lo que escribiste sigue aquí." };
+  if (s.debeCambiarClave) return { ok: false, error: "Primero debes cambiar tu clave inicial." };
+  const r = await fn(s.actor);
+  refresh();
+  return { ok: true, ...(typeof r === "string" ? { mensaje: r } : (r ?? {})) };
+});
 
 /* Lectura de formularios */
 export const texto = (f: FormData, k: string) => { const v = f.get(k); return typeof v === "string" ? v : undefined; };

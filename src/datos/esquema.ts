@@ -533,10 +533,17 @@ export const auditoria = pgTable("auditoria", {
   proyectoId: uuid(),
   resumen: text().notNull(),
   cambios: jsonb().$type<Record<string, unknown>>(),
+  /** Permiso que hace falta para ver el evento. Por defecto el más restrictivo: lo que nadie clasificó no se muestra. */
+  visibilidad: text().notNull().default("configuracion.administrar"),
+  /** Permiso adicional para ver `cambios`, cuando el detalle es más sensible que el hecho. */
+  visibilidadCambios: text(),
+  /** Une el evento con la solicitud, el trabajo y los registros técnicos que lo produjeron. */
+  correlacion: text(),
+  operacion: text(),
   creadoEn: creado(),
 }, (t) => [
   enLista("auditoria_actor", t.actorTipo, ["usuario", "servicio", "sistema", "cliente"]),
-  index().on(t.organizacionId, t.creadoEn), index().on(t.proyectoId, t.creadoEn), index().on(t.entidad, t.entidadId),
+  index().on(t.organizacionId, t.creadoEn), index().on(t.proyectoId, t.creadoEn), index().on(t.entidad, t.entidadId), index().on(t.correlacion),
 ]);
 
 export const propuestas = pgTable("propuestas", {
@@ -583,9 +590,27 @@ export const trabajos = pgTable("trabajos", {
   bloqueadoHasta: momento(),
   resultado: text(),
   ultimoError: text(),
+  /** Correlación de la solicitud que lo encoló. */
+  correlacion: text(),
+  /** Veces que una persona lo devolvió a la cola. Tiene límite: después se escala. */
+  reintentosManuales: integer().notNull().default(0),
   terminadoEn: momento(),
   creadoEn: creado(),
-}, (t) => [index().on(t.estado, t.ejecutarDesde), enLista("trabajos_estado", t.estado, ["en_cola", "ejecutando", "correcto", "revision_manual", "descartado"])]);
+}, (t) => [index().on(t.estado, t.ejecutarDesde), index().on(t.correlacion), enLista("trabajos_estado", t.estado, ["en_cola", "ejecutando", "correcto", "revision_manual", "descartado"])]);
+
+/** Un registro por intento. Si el proceso muere, el intento queda sin término y el siguiente lo marca como interrumpido. */
+export const trabajoIntentos = pgTable("trabajo_intentos", {
+  id: id(),
+  trabajoId: uuid().notNull().references(() => trabajos.id, { onDelete: "cascade" }),
+  numero: integer().notNull(),
+  proceso: text().notNull(),
+  version: text().notNull(),
+  inicio: creado(),
+  fin: momento(),
+  resultado: text().notNull().default("en_curso"),
+  codigoError: text(),
+  error: text(),
+}, (t) => [index().on(t.trabajoId, t.inicio), enLista("trabajo_intentos_resultado", t.resultado, ["en_curso", "correcto", "error", "interrumpido"])]);
 
 export const idempotencia = pgTable("idempotencia", {
   organizacionId: org(),
@@ -596,6 +621,69 @@ export const idempotencia = pgTable("idempotencia", {
   respuesta: jsonb().notNull(),
   creadoEn: creado(),
 }, (t) => [primaryKey({ columns: [t.organizacionId, t.actor, t.clave] })]);
+
+/* ---------- Soporte técnico ---------- */
+/** Fallo técnico agrupado por huella. No contiene datos de negocio: solo códigos, operación y mensaje saneado. */
+export const incidentes = pgTable("incidentes", {
+  id: id(),
+  huella: text().notNull(),
+  codigo: text().notNull(),
+  operacion: text(),
+  superficie: text().notNull(),
+  dependencia: text(),
+  mensaje: text().notNull(),
+  /** Correlación de la ocurrencia más reciente. */
+  correlacion: text().notNull(),
+  organizacionId: uuid(),
+  actorTipo: text(),
+  version: text().notNull(),
+  revision: text().notNull(),
+  ambiente: text().notNull(),
+  ocurrencias: integer().notNull().default(1),
+  ultimoEn: momento().notNull().defaultNow(),
+  resueltoEn: momento(),
+  creadoEn: creado(),
+}, (t) => [uniqueIndex("incidentes_huella_abierta").on(t.huella).where(sql`${t.resueltoEn} is null`), index().on(t.correlacion)]);
+
+/** Latido de cada proceso, con sus métricas recientes. */
+export const procesos = pgTable("procesos", {
+  id: text().primaryKey(),
+  tipo: text().notNull(),
+  version: text().notNull(),
+  revision: text().notNull(),
+  ambiente: text().notNull(),
+  iniciadoEn: momento().notNull(),
+  latidoEn: momento().notNull().defaultNow(),
+  detenidoEn: momento(),
+  detalle: jsonb().$type<Record<string, unknown>>().notNull().default({}),
+}, (t) => [index().on(t.tipo, t.latidoEn)]);
+
+/** Lo escriben los guiones de respaldo y restauración, con su propio usuario de base de datos. */
+export const respaldos = pgTable("respaldos", {
+  id: id(),
+  tipo: text().notNull(),
+  correcto: boolean().notNull(),
+  archivo: text(),
+  bytes: bigint({ mode: "number" }),
+  sha256: text(),
+  /** Verdadero solo si la copia fuera del servidor terminó bien. */
+  externo: boolean().notNull().default(false),
+  detalle: text(),
+  creadoEn: creado(),
+}, (t) => [index().on(t.tipo, t.creadoEn), enLista("respaldos_tipo", t.tipo, ["respaldo", "restauracion"])]);
+
+/** Alertas de la plataforma. Las de negocio están en `alertas`. */
+export const alertasTecnicas = pgTable("alertas_tecnicas", {
+  id: id(),
+  clave: text().notNull(),
+  severidad: text().notNull(),
+  mensaje: text().notNull(),
+  /** Desde cuándo se observa la condición. Se abre recién al cumplirse el periodo de evaluación. */
+  observadaEn: creado(),
+  abiertaEn: momento(),
+  avisadaEn: momento(),
+  resueltaEn: momento(),
+}, (t) => [uniqueIndex("alertas_tecnicas_vigente").on(t.clave).where(sql`${t.resueltaEn} is null`), enLista("alertas_tecnicas_severidad", t.severidad, ["critica", "alta", "media"])]);
 
 /* ---------- Portal del cliente ---------- */
 export const portalAccesos = pgTable("portal_accesos", {

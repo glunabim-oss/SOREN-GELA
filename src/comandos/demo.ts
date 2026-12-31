@@ -31,6 +31,7 @@ const persona = async (rol: Rol, nombre: string): Promise<Actor> => {
   return { tipo: "usuario", id: u!.id, nombre, organizacionId: o!.id, permisos: permisosDeRoles([rol]) };
 };
 const admin = await persona("administrador", "Administración Demo");
+await persona("soporte", "Soporte Demo");
 const [direccion, comercial, finanzas, operaciones, colaborador] = [await persona("direccion", "Dirección Demo"), await persona("comercial", "Comercial Demo"), await persona("finanzas", "Finanzas Demo"), await persona("operaciones", "Operaciones Demo"), await persona("colaborador", "Colaborador Demo")];
 const d = (n: number) => sumarDias(hoy(), n);
 const pdf = (texto: string) => {
@@ -128,5 +129,5 @@ await ops.crearTarea(direccion, { titulo: "Definir política de respaldos", resp
 await crearPropuesta({ tipo: "servicio", id: null, nombre: "LIV (demostración)", organizacionId: o!.id, permisos: new Set(["proyectos.leer", "proyectos.leer_todos", "propuestas.crear", "finanzas.leer"]) }, { tipo: "cuota.reprogramar", datos: { cuotaId: cuotas[2]!.id, fechaPrevista: d(45), motivo: "La entrega final se movió dos semanas" }, justificacion: "El hito de coordinación se reprogramó y la cuota final depende de la entrega." });
 await evaluarAlertas(o!.id);
 
-console.log(`Datos de demostración cargados.\nCuentas: administrador, direccion, comercial, finanzas, operaciones y colaborador, todas @demo.test\nClave común: ${CLAVE}\nPortal del cliente: ${acceso.enlace}`);
+console.log(`Datos de demostración cargados.\nCuentas: administrador, direccion, comercial, finanzas, operaciones, colaborador y soporte, todas @demo.test\nClave común: ${CLAVE}\nPortal del cliente: ${acceso.enlace}`);
 await cerrarBd();

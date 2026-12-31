@@ -4,7 +4,9 @@ import { bd } from "@/datos/conexion";
 import * as t from "@/datos/esquema";
 import { aUnidades, MONEDAS } from "@/dominio/dinero";
 import { ErrorNoEncontrado, ErrorPermiso, ErrorValidacion } from "@/dominio/errores";
+import { type Entidad, visibilidadDe } from "@/dominio/auditoria";
 import type { Permiso } from "@/dominio/permisos";
+import { contexto } from "@/observabilidad/contexto";
 
 z.config(z.locales.es());
 
@@ -49,8 +51,34 @@ const numeroValido = (v: string) => { try { return aUnidades(v) > 0n; } catch { 
 export const zImporte = z.string("Indica un importe.").trim().refine(numeroValido, "Indica un importe mayor que cero.");
 export const zPuntos = z.string("Indica un porcentaje.").trim().refine((v) => numeroValido(v) && aUnidades(v) <= 1_000_000n, "Indica un porcentaje entre 0 y 100.");
 
-export async function auditar(a: Actor, e: { accion: string; entidad: string; entidadId?: string | null; proyectoId?: string | null; resumen: string; cambios?: Record<string, unknown> }) {
-  await bd().insert(t.auditoria).values({ organizacionId: a.organizacionId, actorTipo: a.tipo, actorId: a.id, actorNombre: a.nombre, ...e });
+interface Evento {
+  accion: string; entidad: Entidad; entidadId?: string | null; proyectoId?: string | null; resumen: string; cambios?: Record<string, unknown>;
+  /** Permiso para verlo. Obligatorio en documentos y propuestas; en el resto lo define su tipo. */
+  visibilidad?: Permiso;
+  /** Permiso adicional para ver `cambios`. */
+  visibilidadCambios?: Permiso;
+}
+/** Deja constancia en la auditoría de negocio, dentro de la transacción en curso. */
+export async function registrarEvento(quien: { organizacionId: string; tipo: Actor["tipo"] | "cliente"; id: string | null; nombre: string }, e: Evento) {
+  const c = contexto();
+  if (c) {
+    c.hechos.acciones.push(e.accion);
+    if (e.entidadId) c.hechos.registros.push(`${e.entidad}:${e.entidadId}`);
+    if (e.proyectoId) c.hechos.proyectos.add(e.proyectoId);
+  }
+  await bd().insert(t.auditoria).values({ ...e, visibilidad: visibilidadDe(e.entidad, e.visibilidad), organizacionId: quien.organizacionId, actorTipo: quien.tipo, actorId: quien.id, actorNombre: quien.nombre, correlacion: c?.correlacion, operacion: c?.operacion });
+}
+export const auditar = (a: Actor, e: Evento) => registrarEvento(a, e);
+
+/** Lo que un actor puede ver de la auditoría. Un único lugar para la actividad general, la de un proyecto y el historial de un registro. */
+export function eventosVisibles(a: Actor) {
+  const permisos = sql`(${sql.join([...a.permisos].map((p) => sql`${p}`), sql`, `)})`;
+  return {
+    donde: a.permisos.size ? sql`x.visibilidad in ${permisos}` : sql`false`,
+    cambios: a.permisos.size ? sql`case when x.visibilidad_cambios is null or x.visibilidad_cambios in ${permisos} then x.cambios end` : sql`null`,
+    // Las adjudicaciones antiguas mencionaban el número de cuotas en el resumen.
+    resumen: puede(a, "finanzas.leer") ? sql`x.resumen` : sql`regexp_replace(x.resumen, ' con [0-9]+ cuotas previstas$', '')`,
+  };
 }
 
 /** Diferencias entre el registro anterior y los valores nuevos, para la auditoría. */

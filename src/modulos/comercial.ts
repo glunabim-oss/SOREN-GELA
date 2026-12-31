@@ -1,5 +1,6 @@
 import { and, desc, eq, sql } from "drizzle-orm";
 import { z } from "zod";
+import { operacion } from "@/contratos/operacion";
 import { bd, enTransaccion, restriccionViolada } from "@/datos/conexion";
 import * as t from "@/datos/esquema";
 import { calcularPresupuesto, planificarCuotas } from "@/dominio/cuotas";
@@ -25,7 +26,7 @@ export async function obtenerCliente(a: Actor, id: string) {
   if (!c) throw new ErrorNoEncontrado("El cliente");
   return c;
 }
-export async function crearCliente(a: Actor, entrada: unknown) {
+export const crearCliente = operacion("comercial.crearCliente", async (a: Actor, entrada: unknown) => {
   exigir(a, "comercial.editar");
   const d = validar(zCliente, entrada);
   return enTransaccion(async () => {
@@ -33,9 +34,9 @@ export async function crearCliente(a: Actor, entrada: unknown) {
     await auditar(a, { accion: "cliente.crear", entidad: "cliente", entidadId: c!.id, resumen: `Creó el cliente ${d.nombre}` });
     return c!;
   }).catch(rutRepetido);
-}
+});
 /** Con `parcial`, cambia solo los campos recibidos (edición por celda). Lo mismo vale en los demás `actualizar`. */
-export async function actualizarCliente(a: Actor, id: string, entrada: unknown, parcial = false) {
+export const actualizarCliente = operacion("comercial.actualizarCliente", async (a: Actor, id: string, entrada: unknown, parcial = false) => {
   exigir(a, "comercial.editar");
   const antes = await obtenerCliente(a, id);
   const d = parcial ? validarParcial(zCliente, entrada) : validar(zCliente, entrada);
@@ -43,7 +44,7 @@ export async function actualizarCliente(a: Actor, id: string, entrada: unknown, 
     await bd().update(t.clientes).set(d).where(eq(t.clientes.id, id));
     await auditar(a, { accion: "cliente.actualizar", entidad: "cliente", entidadId: id, resumen: `Actualizó el cliente ${d.nombre ?? antes.nombre}`, cambios: diferencias(antes, d) });
   }).catch(rutRepetido);
-}
+});
 export async function listarClientes(a: Actor, f: { q?: string; estado?: string; orden?: string; pagina?: number; porPagina?: number } = {}) {
   exigir(a, "comercial.leer");
   const orden = f.orden === "recientes" ? sql`c.creado_en desc` : sql`c.nombre`;
@@ -58,7 +59,7 @@ export async function listarClientes(a: Actor, f: { q?: string; estado?: string;
 }
 export const opcionesClientes = (a: Actor) => filas<{ id: string; nombre: string }>(sql`select id, nombre from clientes where organizacion_id = ${a.organizacionId} and estado = 'activo' order by nombre`);
 
-export async function crearContacto(a: Actor, entrada: unknown) {
+export const crearContacto = operacion("comercial.crearContacto", async (a: Actor, entrada: unknown) => {
   exigir(a, "comercial.editar");
   const d = validar(z.object({ clienteId: zId, nombre: zTexto(120), cargo: zTextoOpcional(120), correo: z.union([z.email("Indica un correo válido."), z.literal("")]).optional().transform((v) => v || null), telefono: zTextoOpcional(40) }), entrada);
   const c = await obtenerCliente(a, d.clienteId);
@@ -66,7 +67,7 @@ export async function crearContacto(a: Actor, entrada: unknown) {
     await bd().insert(t.contactos).values(d);
     await auditar(a, { accion: "contacto.crear", entidad: "cliente", entidadId: c.id, resumen: `Agregó a ${d.nombre} como contacto de ${c.nombre}` });
   });
-}
+});
 export async function contactosDe(a: Actor, clienteId: string) {
   await obtenerCliente(a, clienteId);
   return bd().select().from(t.contactos).where(and(eq(t.contactos.clienteId, clienteId), sql`${t.contactos.archivadoEn} is null`)).orderBy(t.contactos.nombre);
@@ -85,7 +86,7 @@ export async function obtenerOportunidad(a: Actor, id: string, bloquear = false)
   if (!o) throw new ErrorNoEncontrado("La oportunidad");
   return o;
 }
-export async function crearOportunidad(a: Actor, entrada: unknown) {
+export const crearOportunidad = operacion("comercial.crearOportunidad", async (a: Actor, entrada: unknown) => {
   exigir(a, "comercial.editar");
   const d = validar(zOportunidad, entrada);
   const c = await obtenerCliente(a, d.clienteId);
@@ -96,8 +97,8 @@ export async function crearOportunidad(a: Actor, entrada: unknown) {
     await auditar(a, { accion: "oportunidad.crear", entidad: "oportunidad", entidadId: o!.id, resumen: `Creó la oportunidad ${d.nombre}` });
     return o!;
   });
-}
-export async function actualizarOportunidad(a: Actor, id: string, entrada: unknown, parcial = false) {
+});
+export const actualizarOportunidad = operacion("comercial.actualizarOportunidad", async (a: Actor, id: string, entrada: unknown, parcial = false) => {
   exigir(a, "comercial.editar");
   const antes = await obtenerOportunidad(a, id);
   if (antes.estado === "ganada") throw new ErrorNegocio("La oportunidad ya fue adjudicada: los cambios se hacen en el proyecto.");
@@ -108,9 +109,9 @@ export async function actualizarOportunidad(a: Actor, id: string, entrada: unkno
     await bd().update(t.oportunidades).set(d).where(eq(t.oportunidades.id, id));
     await auditar(a, { accion: "oportunidad.actualizar", entidad: "oportunidad", entidadId: id, resumen: `Actualizó la oportunidad ${d.nombre ?? antes.nombre}`, cambios: diferencias(antes, d) });
   });
-}
+});
 /** Mueve la oportunidad y deja registro. "ganada" no pasa por aquí: requiere adjudicación. */
-export async function cambiarEstadoOportunidad(a: Actor, id: string, entrada: unknown) {
+export const cambiarEstadoOportunidad = operacion("comercial.cambiarEstadoOportunidad", async (a: Actor, id: string, entrada: unknown) => {
   exigir(a, "comercial.editar");
   const d = validar(z.object({ estado: z.enum(claves(OPORTUNIDAD)), motivoPerdida: zTextoOpcional(500) }), entrada);
   await enTransaccion(async () => {
@@ -120,7 +121,7 @@ export async function cambiarEstadoOportunidad(a: Actor, id: string, entrada: un
     if (d.estado === "perdida" && !d.motivoPerdida) throw new ErrorValidacion({ motivoPerdida: "Indica por qué se perdió." });
     await moverOportunidad(a, o, d.estado, d.motivoPerdida);
   });
-}
+});
 async function moverOportunidad(a: Actor, o: typeof t.oportunidades.$inferSelect, estado: EstadoOportunidad, motivo?: string | null) {
   const cerrada = estado === "perdida" || estado === "ganada";
   await bd().update(t.oportunidades).set({ estado, motivoPerdida: estado === "perdida" ? motivo : null, cerradaEn: cerrada ? new Date() : null }).where(eq(t.oportunidades.id, o.id));
@@ -140,7 +141,7 @@ export async function listarOportunidades(a: Actor, f: { q?: string; estado?: st
       and (${contiene(sql`o.nombre`, f.q)} or ${f.q ? contiene(sql`c.nombre`, f.q) : sql`false`})
     order by ${orden}, o.id`, f.pagina, f.porPagina);
 }
-export async function registrarSeguimiento(a: Actor, entrada: unknown) {
+export const registrarSeguimiento = operacion("comercial.registrarSeguimiento", async (a: Actor, entrada: unknown) => {
   exigir(a, "comercial.editar");
   const d = validar(z.object({ oportunidadId: zId, detalle: zTexto(2000), proximaAccion: zTextoOpcional(300), proximaFecha: zFechaOpcional }), entrada);
   const o = await obtenerOportunidad(a, d.oportunidadId);
@@ -148,7 +149,7 @@ export async function registrarSeguimiento(a: Actor, entrada: unknown) {
     await bd().insert(t.seguimientos).values({ ...d, autorId: usuarioId(a) });
     await auditar(a, { accion: "oportunidad.seguimiento", entidad: "oportunidad", entidadId: o.id, resumen: `Registró un seguimiento en ${o.nombre}` });
   });
-}
+});
 export async function seguimientosDe(a: Actor, oportunidadId: string) {
   await obtenerOportunidad(a, oportunidadId);
   return filas<{ id: string; detalle: string; proxima_accion: string | null; proxima_fecha: string | null; autor: string | null; creado_en: string }>(sql`
@@ -182,7 +183,7 @@ export async function presupuestosDe(a: Actor, oportunidadId: string) {
   await obtenerOportunidad(a, oportunidadId);
   return (await bd().select().from(t.presupuestos).where(eq(t.presupuestos.oportunidadId, oportunidadId)).orderBy(desc(t.presupuestos.version))).map((p) => ({ ...p, moneda: p.moneda as Moneda }));
 }
-export async function crearPresupuesto(a: Actor, oportunidadId: string, entrada: unknown) {
+export const crearPresupuesto = operacion("comercial.crearPresupuesto", async (a: Actor, oportunidadId: string, entrada: unknown) => {
   exigir(a, "comercial.editar");
   const { hitos, valores } = prepararPresupuesto(entrada);
   return enTransaccion(async () => {
@@ -198,8 +199,8 @@ export async function crearPresupuesto(a: Actor, oportunidadId: string, entrada:
     await auditar(a, { accion: "presupuesto.crear", entidad: "presupuesto", entidadId: p!.id, resumen: `Creó el presupuesto v${version} de ${o.nombre}`, cambios: { moneda: valores.moneda, neto: valores.neto, total: valores.total } });
     return p!;
   });
-}
-export async function actualizarPresupuesto(a: Actor, id: string, entrada: unknown) {
+});
+export const actualizarPresupuesto = operacion("comercial.actualizarPresupuesto", async (a: Actor, id: string, entrada: unknown) => {
   exigir(a, "comercial.editar");
   const { hitos, valores } = prepararPresupuesto(entrada);
   await enTransaccion(async () => {
@@ -210,8 +211,8 @@ export async function actualizarPresupuesto(a: Actor, id: string, entrada: unkno
     await guardarHitos(id, hitos);
     await auditar(a, { accion: "presupuesto.actualizar", entidad: "presupuesto", entidadId: id, resumen: `Actualizó el borrador v${p.version}`, cambios: diferencias(p, valores) });
   });
-}
-export async function enviarPresupuesto(a: Actor, id: string) {
+});
+export const enviarPresupuesto = operacion("comercial.enviarPresupuesto", async (a: Actor, id: string) => {
   exigir(a, "comercial.editar");
   await enTransaccion(async () => {
     const p = await obtenerPresupuesto(a, id);
@@ -222,8 +223,8 @@ export async function enviarPresupuesto(a: Actor, id: string) {
     if (o.estado === "en_estudio" || o.estado === "nueva") await moverOportunidad(a, o, "propuesta_enviada");
     await auditar(a, { accion: "presupuesto.enviar", entidad: "presupuesto", entidadId: id, resumen: `Marcó como enviado el presupuesto v${p.version} de ${o.nombre}` });
   });
-}
-export async function rechazarPresupuesto(a: Actor, id: string, entrada: unknown) {
+});
+export const rechazarPresupuesto = operacion("comercial.rechazarPresupuesto", async (a: Actor, id: string, entrada: unknown) => {
   exigir(a, "comercial.editar");
   const { motivo } = validar(z.object({ motivo: zTexto(500) }), entrada);
   await enTransaccion(async () => {
@@ -232,9 +233,9 @@ export async function rechazarPresupuesto(a: Actor, id: string, entrada: unknown
     await bd().update(t.presupuestos).set({ estado: "rechazado" }).where(eq(t.presupuestos.id, id));
     await auditar(a, { accion: "presupuesto.rechazar", entidad: "presupuesto", entidadId: id, resumen: `Registró el rechazo del presupuesto v${p.version}`, cambios: { motivo } });
   });
-}
+});
 /** Aprobar exige el documento aceptado por el cliente. Los importes quedan inmutables (también en la base). */
-export async function aprobarPresupuesto(a: Actor, id: string, entrada: unknown) {
+export const aprobarPresupuesto = operacion("comercial.aprobarPresupuesto", async (a: Actor, id: string, entrada: unknown) => {
   exigir(a, "comercial.aprobar");
   const d = validar(z.object({ documentoVersionId: zId, aceptarVencido: z.boolean().default(false) }), entrada);
   await enTransaccion(async () => {
@@ -250,5 +251,5 @@ export async function aprobarPresupuesto(a: Actor, id: string, entrada: unknown)
     if (o.estado !== "pre_cierre") await moverOportunidad(a, o, "pre_cierre");
     await auditar(a, { accion: "presupuesto.aprobar", entidad: "presupuesto", entidadId: id, resumen: `Aprobó el presupuesto v${p.version} de ${o.nombre}`, cambios: { moneda: p.moneda, total: p.total } });
   });
-}
+});
 export { moverOportunidad };

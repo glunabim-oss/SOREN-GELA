@@ -1,11 +1,13 @@
 import { and, desc, eq, gt, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
+import { operacion } from "@/contratos/operacion";
 import { bd, enTransaccion } from "@/datos/conexion";
 import * as t from "@/datos/esquema";
 import { ErrorNegocio, ErrorNoAutenticado, ErrorNoEncontrado, ErrorValidacion } from "@/dominio/errores";
 import { almacen } from "@/integraciones/almacen";
-import { anotarIntento, limitar, nuevoToken, sha256 } from "./identidad";
-import { type Actor, auditar, exigir, exigirProyecto, filas, usuarioId, validar, zId, zTexto, zTextoOpcional } from "./nucleo";
+import { nuevoToken, sha256 } from "@/base/huella";
+import { anotarIntento, limitar } from "./identidad";
+import { type Actor, auditar, exigir, exigirProyecto, filas, registrarEvento, usuarioId, validar, zId, zTexto, zTextoOpcional } from "./nucleo";
 
 /* ====================== Lado interno: publicar y autorizar ====================== */
 export const ESTADOS_PUBLICOS = ["En inicio", "En desarrollo", "En revisión del cliente", "En pausa", "Finalizado"] as const;
@@ -17,7 +19,7 @@ const zPublicacion = z.object({
  * Publica una copia de lo elegido. Nada interno viaja al portal salvo los campos enumerados aquí:
  * no hay importes, responsables, observaciones ni notas.
  */
-export async function publicar(a: Actor, proyectoId: string, entrada: unknown) {
+export const publicar = operacion("portal.publicar", async (a: Actor, proyectoId: string, entrada: unknown) => {
   exigir(a, "portal.publicar");
   const p = await exigirProyecto(a, proyectoId);
   const d = validar(zPublicacion, entrada);
@@ -40,8 +42,8 @@ export async function publicar(a: Actor, proyectoId: string, entrada: unknown) {
     await auditar(a, { accion: "portal.publicar", entidad: "publicacion", entidadId: pub!.id, proyectoId: p.id, resumen: `Publicó la versión ${pub!.version} de ${p.codigo} para el cliente`, cambios: { hitos: hitos.length, entregables: entregables.length, documentos: documentos.length } });
     return pub!;
   });
-}
-export async function retirarPublicacion(a: Actor, id: string) {
+});
+export const retirarPublicacion = operacion("portal.retirarPublicacion", async (a: Actor, id: string) => {
   exigir(a, "portal.publicar");
   const [pub] = await bd().select().from(t.publicaciones).where(eq(t.publicaciones.id, validar(zId, id)));
   if (!pub) throw new ErrorNoEncontrado("La publicación");
@@ -50,7 +52,7 @@ export async function retirarPublicacion(a: Actor, id: string) {
     await bd().update(t.publicaciones).set({ retiradaEn: new Date() }).where(and(eq(t.publicaciones.id, id), isNull(t.publicaciones.retiradaEn)));
     await auditar(a, { accion: "portal.retirar", entidad: "publicacion", entidadId: id, proyectoId: p.id, resumen: `Retiró del portal la versión ${pub.version} de ${p.codigo}` });
   });
-}
+});
 export async function publicacionesDe(a: Actor, proyectoId: string) {
   await exigirProyecto(a, proyectoId);
   return filas<{ id: string; version: number; contenido: t.ContenidoPublicado; autor: string | null; publicado_en: string; retirada_en: string | null; documentos: { id: string; titulo: string }[] }>(sql`
@@ -59,7 +61,7 @@ export async function publicacionesDe(a: Actor, proyectoId: string) {
 }
 
 /** Crea un acceso para una persona del cliente. El enlace se muestra una sola vez; en la base queda solo su huella. */
-export async function crearAcceso(a: Actor, entrada: unknown) {
+export const crearAcceso = operacion("portal.crearAcceso", async (a: Actor, entrada: unknown) => {
   exigir(a, "portal.publicar");
   const d = validar(z.object({ nombre: zTexto(120), correo: z.email("Indica un correo válido."), dias: z.coerce.number().int().min(1, "Mínimo 1 día.").max(365, "Máximo 365 días."), proyectos: z.array(zId).min(1, "Elige al menos un proyecto.") }), entrada);
   const proyectos: Awaited<ReturnType<typeof exigirProyecto>>[] = [];
@@ -73,8 +75,8 @@ export async function crearAcceso(a: Actor, entrada: unknown) {
     for (const p of proyectos) await auditar(a, { accion: "portal.acceso_crear", entidad: "portal_acceso", entidadId: ac!.id, proyectoId: p.id, resumen: `Dio acceso al portal de ${p.codigo} a ${d.nombre}`, cambios: { dias: d.dias } });
     return { id: ac!.id, enlace: `${process.env.URL_PORTAL}/portal/acceso/${token}`, token };
   });
-}
-export async function revocarAcceso(a: Actor, id: string) {
+});
+export const revocarAcceso = operacion("portal.revocarAcceso", async (a: Actor, id: string) => {
   exigir(a, "portal.publicar");
   await enTransaccion(async () => {
     const [ac] = await bd().update(t.portalAccesos).set({ revocadoEn: new Date() }).where(and(eq(t.portalAccesos.id, validar(zId, id)), eq(t.portalAccesos.organizacionId, a.organizacionId), isNull(t.portalAccesos.revocadoEn))).returning();
@@ -83,7 +85,7 @@ export async function revocarAcceso(a: Actor, id: string) {
     const [p] = await bd().select().from(t.portalAccesoProyectos).where(eq(t.portalAccesoProyectos.accesoId, id)).limit(1);
     await auditar(a, { accion: "portal.acceso_revocar", entidad: "portal_acceso", entidadId: id, proyectoId: p?.proyectoId, resumen: `Revocó el acceso al portal de ${ac.nombre}` });
   });
-}
+});
 export async function accesosDe(a: Actor, proyectoId: string) {
   exigir(a, "portal.publicar");
   await exigirProyecto(a, proyectoId);
@@ -95,9 +97,9 @@ export async function accesosDe(a: Actor, proyectoId: string) {
 export interface VisitanteCliente { accesoId: string; clienteId: string; cliente: string; nombre: string; organizacion: string; esDemostracion: boolean }
 const HORAS_PORTAL = 8;
 
-export async function canjearAcceso(token: string, ip: string): Promise<string> {
+export const canjearAcceso = operacion("portal.canjearAcceso", async (token: string, ip: string): Promise<string> => {
   await limitar(`portal:${ip}`, 20, 15);
-  const [ac] = await bd().select().from(t.portalAccesos).where(and(eq(t.portalAccesos.tokenHash, sha256(token)), isNull(t.portalAccesos.revocadoEn), gt(t.portalAccesos.expiraEn, new Date())));
+  const [ac] = await bd().select({ id: t.portalAccesos.id, organizacionId: t.portalAccesos.organizacionId, nombre: t.portalAccesos.nombre, expiraEn: t.portalAccesos.expiraEn }).from(t.portalAccesos).where(and(eq(t.portalAccesos.tokenHash, sha256(token)), isNull(t.portalAccesos.revocadoEn), gt(t.portalAccesos.expiraEn, new Date())));
   if (!ac) {
     await anotarIntento(`portal:${ip}`);
     throw new ErrorNoAutenticado("Este enlace venció o fue revocado. Pide uno nuevo a tu contacto en la empresa.");
@@ -106,10 +108,10 @@ export async function canjearAcceso(token: string, ip: string): Promise<string> 
   await enTransaccion(async () => {
     await bd().insert(t.portalSesiones).values({ tokenHash: sha256(sesion), accesoId: ac.id, expiraEn: new Date(Math.min(Date.now() + HORAS_PORTAL * 3_600_000, +ac.expiraEn)) });
     await bd().update(t.portalAccesos).set({ ultimoUsoEn: new Date() }).where(eq(t.portalAccesos.id, ac.id));
-    await bd().insert(t.auditoria).values({ organizacionId: ac.organizacionId, actorTipo: "cliente", actorId: ac.id, actorNombre: ac.nombre, accion: "portal.ingresar", entidad: "portal_acceso", entidadId: ac.id, resumen: "Ingresó al portal del cliente" });
+    await registrarEvento({ organizacionId: ac.organizacionId, tipo: "cliente", id: ac.id, nombre: ac.nombre }, { accion: "portal.ingresar", entidad: "portal_acceso", entidadId: ac.id, resumen: "Ingresó al portal del cliente" });
   });
   return sesion;
-}
+});
 export const cerrarSesionPortal = (token: string) => bd().delete(t.portalSesiones).where(eq(t.portalSesiones.tokenHash, sha256(token)));
 
 /** La revocación y el vencimiento del acceso se comprueban en cada petición. */
@@ -135,10 +137,10 @@ export async function proyectoPublicado(v: VisitanteCliente, proyectoId: string)
   return { ...pub, documentos, avances };
 }
 /** Solo se descargan versiones incluidas en la publicación vigente de un proyecto autorizado. */
-export async function abrirDocumentoPublicado(v: VisitanteCliente, versionId: string) {
+export const abrirDocumentoPublicado = operacion("portal.abrirDocumentoPublicado", async (v: VisitanteCliente, versionId: string) => {
   const [x] = z.uuid().safeParse(versionId).success ? await filas<{ id: string }>(sql`
     select d.documento_version_id as id from publicacion_documentos d join publicaciones pu on pu.id = d.publicacion_id join portal_acceso_proyectos ap on ap.proyecto_id = pu.proyecto_id where ap.acceso_id = ${v.accesoId} and d.documento_version_id = ${versionId} and ${vigente}`) : [];
   if (!x) throw new ErrorNoEncontrado("El documento");
-  const [version] = await bd().select().from(t.documentoVersiones).where(eq(t.documentoVersiones.id, x.id));
+  const [version] = await bd().select({ id: t.documentoVersiones.id, claveAlmacen: t.documentoVersiones.claveAlmacen, nombreArchivo: t.documentoVersiones.nombreArchivo, tipoMime: t.documentoVersiones.tipoMime, bytes: t.documentoVersiones.bytes }).from(t.documentoVersiones).where(eq(t.documentoVersiones.id, x.id));
   return { version: version!, contenido: await (await almacen()).abrir(version!.claveAlmacen) };
-}
+});

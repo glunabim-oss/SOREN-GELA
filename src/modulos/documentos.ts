@@ -1,12 +1,14 @@
 import { randomUUID } from "node:crypto";
 import { and, eq, sql } from "drizzle-orm";
 import { z } from "zod";
+import { operacion } from "@/contratos/operacion";
 import { bd, enTransaccion } from "@/datos/conexion";
 import * as t from "@/datos/esquema";
+import { VISIBILIDAD_AMBITO } from "@/dominio/auditoria";
 import { ErrorNoEncontrado, ErrorPermiso, ErrorValidacion } from "@/dominio/errores";
 import { almacen } from "@/integraciones/almacen";
 import { obtenerOportunidad } from "./comercial";
-import { sha256 } from "./identidad";
+import { sha256 } from "@/base/huella";
 import { type Actor, auditar, contiene, exigir, exigirProyecto, filas, paginar, proyectosVisibles, puede, usuarioId, validar, zId, zIdOpcional, zTexto } from "./nucleo";
 
 export const CATEGORIAS = ["documento", "plano", "modelo", "contrato", "presupuesto", "respaldo", "otro"] as const;
@@ -31,7 +33,7 @@ export interface Archivo { nombre: string; tipoMime: string; datos: Buffer }
 const nombreSeguro = (n: string) => n.normalize("NFC").replace(/[\u0000-\u001f\u007f/\\"]/g, "_").slice(-180) || "archivo";
 
 /** Sube un archivo como documento nuevo o, con documentoId, como su versión siguiente. */
-export async function subirArchivo(a: Actor, entrada: unknown, archivo: Archivo, documentoId?: string | null) {
+export const subirArchivo = operacion("documentos.subirArchivo", async (a: Actor, entrada: unknown, archivo: Archivo, documentoId?: string | null) => {
   if (!archivo.datos.length) throw new ErrorValidacion({ archivo: "Elige un archivo con contenido." });
   const maximo = Number(process.env.SUBIDA_MAXIMA_MB ?? 50);
   if (archivo.datos.length > maximo * 1024 * 1024) throw new ErrorValidacion({ archivo: `El archivo supera ${maximo} MB. Para modelos pesados, vincula su enlace.` });
@@ -51,35 +53,35 @@ export async function subirArchivo(a: Actor, entrada: unknown, archivo: Archivo,
       const [n] = await filas<{ n: number }>(sql`select coalesce(max(numero), 0)::int + 1 as n from documento_versiones where documento_id = ${doc.id}`);
       const nombreArchivo = nombreSeguro(archivo.nombre);
       const [v] = await bd().insert(t.documentoVersiones).values({ documentoId: doc.id, numero: n!.n, claveAlmacen: clave, nombreArchivo, tipoMime: archivo.tipoMime || "application/octet-stream", bytes: archivo.datos.length, sha256: sha256(archivo.datos), subidoPor: usuarioId(a) }).returning();
-      await auditar(a, { accion: "documento.subir", entidad: "documento", entidadId: doc.id, proyectoId: doc.proyectoId, resumen: `Subió "${doc.titulo}" v${n!.n}`, cambios: { archivo: nombreArchivo, bytes: archivo.datos.length } });
+      await auditar(a, { accion: "documento.subir", entidad: "documento", entidadId: doc.id, proyectoId: doc.proyectoId, visibilidad: VISIBILIDAD_AMBITO[doc.ambito as Ambito], resumen: `Subió "${doc.titulo}" v${n!.n}`, cambios: { archivo: nombreArchivo, bytes: archivo.datos.length } });
       return { documentoId: doc.id, versionId: v!.id };
     });
   } catch (e) {
     await (await almacen()).borrar(clave).catch(() => {});
     throw e;
   }
-}
-export async function vincularEnlace(a: Actor, entrada: unknown) {
+});
+export const vincularEnlace = operacion("documentos.vincularEnlace", async (a: Actor, entrada: unknown) => {
   const { enlace, ...d } = validar(zDocumento.extend({ enlace: z.url({ protocol: /^https$/, error: "Indica una dirección que comience con https://" }) }), entrada);
   await exigirDestino(a, d);
   await enTransaccion(async () => {
     const [doc] = await bd().insert(t.documentos).values({ ...d, enlace, organizacionId: a.organizacionId, creadoPor: usuarioId(a) }).returning();
-    await auditar(a, { accion: "documento.vincular", entidad: "documento", entidadId: doc!.id, proyectoId: d.proyectoId, resumen: `Vinculó "${d.titulo}"` });
+    await auditar(a, { accion: "documento.vincular", entidad: "documento", entidadId: doc!.id, proyectoId: d.proyectoId, visibilidad: VISIBILIDAD_AMBITO[d.ambito], resumen: `Vinculó "${d.titulo}"` });
   });
-}
+});
 export async function obtenerDocumento(a: Actor, id: string) {
   const [v] = z.uuid().safeParse(id).success ? await filas(sql`select d.id from documentos d left join proyectos p on p.id = d.proyecto_id where d.id = ${id} and d.organizacion_id = ${a.organizacionId} and d.archivado_en is null and ${visibles(a)}`) : [];
   if (!v) throw new ErrorNoEncontrado("El documento");
   return (await bd().select().from(t.documentos).where(eq(t.documentos.id, id)))[0]!;
 }
-export async function archivarDocumento(a: Actor, id: string) {
+export const archivarDocumento = operacion("documentos.archivarDocumento", async (a: Actor, id: string) => {
   const d = await obtenerDocumento(a, validar(zId, id));
   await exigirDestino(a, validar(zDocumento, d));
   await enTransaccion(async () => {
     await bd().update(t.documentos).set({ archivadoEn: new Date() }).where(eq(t.documentos.id, id));
-    await auditar(a, { accion: "documento.archivar", entidad: "documento", entidadId: id, proyectoId: d.proyectoId, resumen: `Archivó "${d.titulo}"` });
+    await auditar(a, { accion: "documento.archivar", entidad: "documento", entidadId: id, proyectoId: d.proyectoId, visibilidad: VISIBILIDAD_AMBITO[d.ambito as Ambito], resumen: `Archivó "${d.titulo}"` });
   });
-}
+});
 export interface FilaDocumento { id: string; titulo: string; categoria: string; ambito: string; enlace: string | null; codigo: string | null; proyecto_id: string | null; oportunidad: string | null; oportunidad_id: string | null; version_id: string | null; version: number | null; nombre_archivo: string | null; bytes: string | null; autor: string | null; fecha: string }
 export async function listarDocumentos(a: Actor, f: { q?: string; categoria?: string; proyectoId?: string; oportunidadId?: string; ambito?: Ambito; pagina?: number; porPagina?: number } = {}) {
   return paginar<FilaDocumento>(sql`
@@ -90,9 +92,9 @@ export async function listarDocumentos(a: Actor, f: { q?: string; categoria?: st
     order by fecha desc, d.id`, f.pagina, f.porPagina);
 }
 /** Autoriza y abre una versión. La comprobación se repite en cada descarga. */
-export async function abrirVersion(a: Actor, versionId: string) {
+export const abrirVersion = operacion("documentos.abrirVersion", async (a: Actor, versionId: string) => {
   const [v] = z.uuid().safeParse(versionId).success ? await bd().select().from(t.documentoVersiones).where(and(eq(t.documentoVersiones.id, versionId))) : [];
   if (!v) throw new ErrorNoEncontrado("El archivo");
   await obtenerDocumento(a, v.documentoId);
   return { version: v, contenido: await (await almacen()).abrir(v.claveAlmacen) };
-}
+});

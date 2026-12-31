@@ -1,20 +1,22 @@
 import { randomUUID } from "node:crypto";
-import { beforeAll, describe, expect, it, vi } from "vitest";
 import { sql } from "drizzle-orm";
+import { beforeAll, describe, expect, it, vi } from "vitest";
+import { nuevaOrg, proyectoAdjudicado } from "../escenario";
 import { GET as clientes } from "@/app/api/v1/clientes/route";
 import { POST as proponer } from "@/app/api/v1/propuestas/route";
-import { GET as finanzas } from "@/app/api/v1/proyectos/[id]/finanzas/route";
 import { GET as cuotas } from "@/app/api/v1/proyectos/[id]/cuotas/route";
+import { GET as finanzas } from "@/app/api/v1/proyectos/[id]/finanzas/route";
 import { GET as proyecto } from "@/app/api/v1/proyectos/[id]/route";
 import { GET as tareas, POST as crearTarea } from "@/app/api/v1/proyectos/[id]/tareas/route";
+import { sha256 } from "@/base/huella";
 import { bd } from "@/datos/conexion";
 import * as t from "@/datos/esquema";
 import { listarDocumentos } from "@/modulos/documentos";
-import { crearCredencial, revocarCredencial, sha256 } from "@/modulos/identidad";
-import type { Actor } from "@/modulos/nucleo";
 import { listarCuotas } from "@/modulos/finanzas";
-import { nuevaOrg, proyectoAdjudicado } from "./escenario";
+import { crearCredencial, revocarCredencial } from "@/modulos/identidad";
+import type { Actor } from "@/modulos/nucleo";
 
+/** Protege: la API que usa LIV, por HTTP y con credenciales reales. */
 vi.mock("server-only", () => ({}));
 type Manejador = (r: Request, c: { params: Promise<never> }) => Promise<Response>;
 const pedir = (m: unknown, o: { auth?: string; cookie?: string; params?: object; cuerpo?: unknown; clave?: string; origen?: string } = {}) => (m as Manejador)(new Request("http://localhost:3000/api/v1/x", {

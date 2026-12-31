@@ -19,7 +19,7 @@ const CIEN_PORCIENTO = 100n * FACTOR;
 /** Interpreta texto canónico (punto decimal, sin miles). */
 export function aUnidades(texto: string): bigint {
   const m = /^(-?)(\d{1,14})(?:\.(\d{1,4}))?$/.exec(texto.trim());
-  if (!m) throw new ErrorNegocio(`"${texto}" no es un número válido.`, "numero_invalido", 400);
+  if (!m) throw new ErrorNegocio(`"${texto}" no es un número válido.`, "numero_invalido");
   const valor = BigInt(m[2]!) * FACTOR + BigInt((m[3] ?? "").padEnd(ESCALA, "0"));
   return m[1] ? -valor : valor;
 }
@@ -56,7 +56,7 @@ export function redondear(unidades: bigint, moneda: Moneda): bigint {
 /** Rechaza importes con más decimales que los de su moneda (p. ej. centavos en CLP). */
 export function importe(texto: string, moneda: Moneda): bigint {
   const u = aUnidades(texto);
-  if (u % paso(moneda) !== 0n) throw new ErrorNegocio(`Un importe en ${moneda} admite ${DECIMALES[moneda]} decimales.`, "decimales_invalidos", 400);
+  if (u % paso(moneda) !== 0n) throw new ErrorNegocio(`Un importe en ${moneda} admite ${DECIMALES[moneda]} decimales.`, "decimales_invalidos");
   return u;
 }
 
@@ -80,22 +80,36 @@ export const sumaCien = (puntos: string[]) => sumaPorcentajes(puntos) === CIEN_P
  * Reparte un total según porcentajes que suman 100. La suma de las partes es SIEMPRE el total:
  * las unidades sobrantes van a los mayores restos (en empate, a la primera parte).
  */
-export function repartir(total: bigint, puntos: string[], moneda: Moneda): bigint[] {
+export const repartir = (total: bigint, puntos: string[], moneda: Moneda) => repartirAcumulado(total, puntos, puntos.map(() => 0n), moneda);
+
+/**
+ * Reparte `total` teniendo en cuenta lo ya repartido con los mismos porcentajes (`previos`): el acumulado de cada
+ * parte sigue su porcentaje y el redondeo de un pago parcial se compensa en el siguiente, en vez de acumularse.
+ * Ninguna parte recibe un importe negativo.
+ */
+export function repartirAcumulado(total: bigint, puntos: string[], previos: bigint[], moneda: Moneda): bigint[] {
   if (!sumaCien(puntos)) throw new ErrorNegocio("Los porcentajes deben sumar exactamente 100 %.", "porcentajes_incompletos");
   if (total < 0n) throw new ErrorNegocio("No se puede repartir un importe negativo.");
-  const p = paso(moneda);
+  const p = paso(moneda), divisor = CIEN_PORCIENTO * p, acumulado = previos.reduce((s, x) => s + x, total);
   const brutos = puntos.map((x, i) => {
-    const producto = total * aUnidades(x);
-    const divisor = CIEN_PORCIENTO * p;
-    return { i, partes: producto / divisor, resto: producto % divisor };
+    const falta = acumulado * aUnidades(x) - previos[i]! * CIEN_PORCIENTO, positiva = falta > 0n ? falta : 0n;
+    return { i, partes: positiva / divisor, resto: positiva % divisor };
   });
+  const porResto = [...brutos].sort((a, c) => (a.resto === c.resto ? a.i - c.i : a.resto > c.resto ? -1 : 1));
   let sobrante = total / p - brutos.reduce((s, b) => s + b.partes, 0n);
-  for (const b of [...brutos].sort((a, c) => (a.resto === c.resto ? a.i - c.i : a.resto > c.resto ? -1 : 1))) {
-    if (sobrante <= 0n) break;
-    b.partes += 1n;
-    sobrante -= 1n;
-  }
+  for (const b of porResto) { if (sobrante <= 0n) break; b.partes += 1n; sobrante -= 1n; }
+  // Si alguien ya recibió de más por un redondeo anterior, la diferencia se descuenta de quien tiene el menor resto.
+  while (sobrante < 0n) for (const b of [...porResto].reverse()) if (sobrante < 0n && b.partes > 0n) { b.partes -= 1n; sobrante += 1n; }
   return brutos.map((b) => b.partes * p);
+}
+
+/**
+ * Neto contenido en un cobro parcial. Se calcula sobre lo acumulado de la cuota y se resta lo ya reconocido,
+ * de modo que al completarla la suma de los netos es exactamente el neto pactado.
+ */
+export function netoDeParcial(x: { monto: bigint; cobradoPrevio: bigint; netoPrevio: bigint; netoPactado: bigint; totalPactado: bigint }, moneda: Moneda): bigint {
+  const neto = proporcion(x.cobradoPrevio + x.monto, x.netoPactado, x.totalPactado, moneda) - x.netoPrevio;
+  return neto > 0n ? neto : 0n;
 }
 
 /** UF → CLP con el valor de la UF de una fecha. */

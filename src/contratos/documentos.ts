@@ -1,0 +1,13 @@
+import { DUPLICA, modulo } from "./tipos";
+const ACCESO = "Según el ámbito: documentos.editar en el proyecto, comercial.editar en Comercial o finanzas.editar en Finanzas. Solo personas.";
+export const documentos = modulo({
+  responsabilidad: "Registro, versiones y descarga autorizada de archivos. Es el único módulo interno que usa el adaptador de almacenamiento.",
+  tablas: ["documentos", "documento_versiones"], usa: ["nucleo", "comercial"],
+  reglas: ["El ámbito decide quién lo ve; participar en el proyecto no da acceso a un respaldo financiero.", "La autorización se comprueba en cada descarga.", "Una versión no se reemplaza: se agrega otra."],
+  transacciones: "El archivo se guarda antes que el registro. Si el registro falla, el archivo se borra; si ese borrado falla, queda un archivo sin registro, que no es visible para nadie.",
+}, {
+  "documentos.subirArchivo": { resumen: "Guarda un archivo como documento nuevo o como versión siguiente.", permisos: [], acceso: ACCESO, entrada: "Archivo; título, categoría, ámbito y destino si es nuevo.", precondiciones: ["El archivo no está vacío ni supera el máximo.", "El documento existente no es un enlace."], resultado: "Documento y versión.", errores: ["sin_permiso", "validacion", "no_encontrado"], repeticion: "Cada vez agrega un documento o una versión.", concurrencia: "Bloquea el documento: los números de versión no se repiten.", auditoria: ["documento.subir"] },
+  "documentos.vincularEnlace": { resumen: "Registra un enlace externo.", permisos: [], acceso: ACCESO, entrada: "Dirección https, título, categoría, ámbito y destino.", precondiciones: ["La dirección comienza con https."], resultado: "Sin contenido.", errores: ["sin_permiso", "validacion", "no_encontrado"], repeticion: DUPLICA, concurrencia: "No compite con otras operaciones.", auditoria: ["documento.vincular"] },
+  "documentos.archivarDocumento": { resumen: "Saca un documento de las listas sin borrar sus archivos.", permisos: [], acceso: ACCESO, entrada: "Documento.", precondiciones: ["Está vigente y el actor puede verlo."], resultado: "Sin contenido.", errores: ["sin_permiso", "validacion", "no_encontrado"], repeticion: "La segunda vez da no_encontrado.", concurrencia: "El resultado es el mismo en cualquier orden.", auditoria: ["documento.archivar"] },
+  "documentos.abrirVersion": { resumen: "Autoriza y entrega un archivo.", permisos: [], acceso: "Poder ver el documento según su ámbito.", entrada: "Versión.", precondiciones: ["El documento no está archivado."], resultado: "Datos del archivo y su contenido.", errores: ["no_encontrado"], repeticion: "Segura: solo lee.", concurrencia: "Solo lee.", auditoria: [] },
+});

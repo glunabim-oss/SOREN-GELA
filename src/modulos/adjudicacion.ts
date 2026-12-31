@@ -1,5 +1,6 @@
 import { and, eq, sql } from "drizzle-orm";
 import { z } from "zod";
+import { operacion } from "@/contratos/operacion";
 import { bd, enTransaccion, restriccionViolada } from "@/datos/conexion";
 import * as t from "@/datos/esquema";
 import { formarCodigo, limpiarCodigo, normalizarCodigo, TIPOS_PROYECTO, type TipoProyecto } from "@/dominio/codigos";
@@ -40,7 +41,7 @@ const zAdjudicar = z.object({
  * Idempotente: bloquea la oportunidad y, si ya tiene proyecto, lo devuelve sin crear nada.
  * Las restricciones únicas (oportunidad, código, número de cuota) lo respaldan en la base.
  */
-export async function adjudicar(a: Actor, presupuestoId: string, entrada: unknown): Promise<{ proyectoId: string; codigo: string; yaExistia: boolean }> {
+export const adjudicar = operacion("adjudicacion.adjudicar", async (a: Actor, presupuestoId: string, entrada: unknown): Promise<{ proyectoId: string; codigo: string; yaExistia: boolean }> => {
   exigir(a, "comercial.adjudicar");
   const d = validar(zAdjudicar, entrada);
   const previo = await obtenerPresupuesto(a, presupuestoId);
@@ -70,14 +71,14 @@ export async function adjudicar(a: Actor, presupuestoId: string, entrada: unknow
       netoPactado: c.neto, impuestoPactado: c.impuesto, totalPactado: c.total, fechaPrevista: c.diasPlazo === null ? null : sumarDias(d.inicio, c.diasPlazo),
     })));
     await moverOportunidad(a, o, "ganada");
-    await auditar(a, { accion: "proyecto.adjudicar", entidad: "proyecto", entidadId: proyectoId, proyectoId, resumen: `Adjudicó ${o.nombre} como ${codigo} con ${cuotas.length} cuotas previstas`, cambios: { presupuestoId: p.id, moneda: p.moneda, total: p.total } });
+    await auditar(a, { accion: "proyecto.adjudicar", entidad: "proyecto", entidadId: proyectoId, proyectoId, resumen: `Adjudicó ${o.nombre} como ${codigo}`, visibilidadCambios: "comercial.leer", cambios: { presupuestoId: p.id, moneda: p.moneda, total: p.total, cuotasPrevistas: cuotas.length } });
     await encolar({ tipo: "alertas.evaluar", organizacionId: a.organizacionId, clave: `alertas:adjudicacion:${proyectoId}` });
     return { proyectoId, codigo, yaExistia: false };
   }).catch((e) => {
     if (restriccionViolada(e) === "proyectos_codigo_unico") throw new ErrorConflicto("Ese código acaba de ser asignado a otro proyecto. Elige otro.", { codigo: "Código en uso." });
     throw e;
   });
-}
+});
 
 export async function aplicarPlantilla(a: Actor, proyectoId: string, versionId: string, inicio: string) {
   const [v] = await filas<{ contenido: t.FasePlantilla[] }>(sql`select v.contenido from plantilla_versiones v join plantillas p on p.id = v.plantilla_id where v.id = ${versionId} and p.organizacion_id = ${a.organizacionId}`);
@@ -101,7 +102,7 @@ export async function aplicarPlantilla(a: Actor, proyectoId: string, versionId: 
 }
 
 /** Da un plan completo a un proyecto que nació sin plantilla (adjudicado sin ella o importado). Solo si aún no tiene fases. */
-export async function planificarProyecto(a: Actor, id: string, entrada: unknown) {
+export const planificarProyecto = operacion("adjudicacion.planificarProyecto", async (a: Actor, id: string, entrada: unknown) => {
   exigir(a, "proyectos.editar");
   const d = validar(z.object({ plantillaVersionId: zId, inicio: zFecha }), entrada);
   await exigirProyecto(a, id);
@@ -114,4 +115,4 @@ export async function planificarProyecto(a: Actor, id: string, entrada: unknown)
     if (p!.terminoPrevisto) await bd().update(t.proyectos).set({ terminoPrevisto: p!.terminoPrevisto }).where(eq(t.proyectos.id, id));
     await auditar(a, { accion: "proyecto.plantilla", entidad: "proyecto", entidadId: id, proyectoId: id, resumen: `Aplicó una plantilla de trabajo a ${p!.codigo}` });
   });
-}
+});

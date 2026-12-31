@@ -1,5 +1,6 @@
 import { and, eq, sql } from "drizzle-orm";
 import { z } from "zod";
+import { operacion } from "@/contratos/operacion";
 import { bd, enTransaccion } from "@/datos/conexion";
 import * as t from "@/datos/esquema";
 import { ErrorNegocio, ErrorNoEncontrado, ErrorPermiso, ErrorValidacion } from "@/dominio/errores";
@@ -40,8 +41,19 @@ export async function fichaProyecto(a: Actor, id: string) {
 }
 const editable = (p: { estado: string }) => { if (p.estado === "terminado" || p.estado === "cancelado") throw new ErrorNegocio(`El proyecto está ${etiqueta(p.estado).toLowerCase()}: reábrelo para modificar su plan.`); };
 
+/**
+ * Dentro de la transacción, fija el estado del proyecto hasta confirmar. Cerrar un proyecto exige bloquear la misma fila:
+ * o el cierre ve este cambio, o este cambio ve el cierre. Con `exclusivo` para operaciones que además modifican el proyecto.
+ */
+async function exigirPlanAbierto(a: Actor, proyectoId: string, exclusivo = false) {
+  const p = await exigirProyecto(a, proyectoId);
+  const [x] = await filas<{ estado: string }>(sql`select estado from proyectos where id = ${proyectoId} ${exclusivo ? sql`for update` : sql`for share`}`);
+  editable(x!);
+  return p;
+}
+
 const zProyecto = z.object({ nombre: zTexto(200), prioridad: z.enum(["baja", "media", "alta", "critica"]), responsableId: zIdOpcional, alcance: zTextoOpcional(8000), inicio: zFechaOpcional, terminoPrevisto: zFechaOpcional });
-export async function actualizarProyecto(a: Actor, id: string, entrada: unknown, parcial = false) {
+export const actualizarProyecto = operacion("operaciones.actualizarProyecto", async (a: Actor, id: string, entrada: unknown, parcial = false) => {
   exigir(a, "proyectos.editar");
   const p = await exigirProyecto(a, id);
   const d = parcial ? validarParcial(zProyecto, entrada) : validar(zProyecto, entrada), final = { ...p, ...d };
@@ -52,8 +64,8 @@ export async function actualizarProyecto(a: Actor, id: string, entrada: unknown,
     if (d.responsableId) await bd().insert(t.proyectoMiembros).values({ proyectoId: id, usuarioId: d.responsableId, funcion: "Responsable" }).onConflictDoNothing();
     await auditar(a, { accion: "proyecto.actualizar", entidad: "proyecto", entidadId: id, proyectoId: id, resumen: `Actualizó ${p.codigo}`, cambios: diferencias(p, d) });
   });
-}
-export async function cambiarEstadoProyecto(a: Actor, id: string, entrada: unknown) {
+});
+export const cambiarEstadoProyecto = operacion("operaciones.cambiarEstadoProyecto", async (a: Actor, id: string, entrada: unknown) => {
   exigir(a, "proyectos.editar");
   const d = validar(z.object({ estado: z.enum(claves(PROYECTO)), motivo: zTextoOpcional(500) }), entrada);
   await exigirProyecto(a, id);
@@ -69,23 +81,22 @@ export async function cambiarEstadoProyecto(a: Actor, id: string, entrada: unkno
     await bd().update(t.proyectos).set({ estado: d.estado, estadoMotivo: d.motivo, cerradoEn: cierra ? hoy() : null }).where(eq(t.proyectos.id, id));
     await auditar(a, { accion: "proyecto.estado", entidad: "proyecto", entidadId: id, proyectoId: id, resumen: `Pasó ${p!.codigo} a ${etiqueta(d.estado)}`, cambios: { estado: { antes: p!.estado, despues: d.estado }, motivo: d.motivo } });
   });
-}
-export async function cambiarFase(a: Actor, id: string, faseId: string) {
+});
+export const cambiarFase = operacion("operaciones.cambiarFase", async (a: Actor, id: string, faseId: string) => {
   exigir(a, "proyectos.editar");
-  const p = await exigirProyecto(a, id);
-  editable(p);
-  const [f] = await bd().select().from(t.proyectoFases).where(and(eq(t.proyectoFases.id, validar(zId, faseId)), eq(t.proyectoFases.proyectoId, id)));
-  if (!f) throw new ErrorNoEncontrado("La fase");
   await enTransaccion(async () => {
+    const p = await exigirPlanAbierto(a, id, true);
+    const [f] = await bd().select().from(t.proyectoFases).where(and(eq(t.proyectoFases.id, validar(zId, faseId)), eq(t.proyectoFases.proyectoId, id)));
+    if (!f) throw new ErrorNoEncontrado("La fase");
     await bd().update(t.proyectos).set({ faseActualId: f.id }).where(eq(t.proyectos.id, id));
     await auditar(a, { accion: "proyecto.fase", entidad: "proyecto", entidadId: id, proyectoId: id, resumen: `Dejó ${p.codigo} en la fase ${f.nombre}` });
   });
-}
+});
 export async function equipo(a: Actor, proyectoId: string) {
   await exigirProyecto(a, proyectoId);
   return filas<{ id: string; nombre: string; funcion: string | null }>(sql`select u.id, u.nombre, m.funcion from proyecto_miembros m join usuarios u on u.id = m.usuario_id where m.proyecto_id = ${proyectoId} order by u.nombre`);
 }
-export async function modificarEquipo(a: Actor, proyectoId: string, entrada: unknown) {
+export const modificarEquipo = operacion("operaciones.modificarEquipo", async (a: Actor, proyectoId: string, entrada: unknown) => {
   exigir(a, "proyectos.editar");
   const p = await exigirProyecto(a, proyectoId);
   const d = validar(z.object({ usuarioId: zId, funcion: zTextoOpcional(80), quitar: z.boolean().default(false) }), entrada);
@@ -95,7 +106,7 @@ export async function modificarEquipo(a: Actor, proyectoId: string, entrada: unk
     else await bd().insert(t.proyectoMiembros).values({ proyectoId: p.id, usuarioId: d.usuarioId, funcion: d.funcion }).onConflictDoUpdate({ target: [t.proyectoMiembros.proyectoId, t.proyectoMiembros.usuarioId], set: { funcion: d.funcion } });
     await auditar(a, { accion: d.quitar ? "equipo.quitar" : "equipo.agregar", entidad: "proyecto", entidadId: p.id, proyectoId: p.id, resumen: `${d.quitar ? "Quitó a una persona del" : "Agregó a una persona al"} equipo de ${p.codigo}`, cambios: { usuarioId: d.usuarioId } });
   });
-}
+});
 
 /* ---------- Tareas ---------- */
 export interface FilaTarea { id: string; titulo: string; detalle: string | null; estado: string; prioridad: string; fase_id: string | null; padre_id: string | null; responsable_id: string | null; responsable: string | null; inicio: string | null; vence: string | null; requiere: { id: string; titulo: string; estado: string }[] }
@@ -127,7 +138,7 @@ const zTarea = z.object({
   responsableId: zIdOpcional, inicio: zFechaOpcional, vence: zFechaOpcional, requiere: z.array(zId).max(30).default([]),
 });
 async function exigirAccesoTarea(a: Actor, proyectoId: string | null, responsableId?: string | null) {
-  if (proyectoId) { editable(await exigirProyecto(a, proyectoId)); return; }
+  if (proyectoId) { await exigirPlanAbierto(a, proyectoId); return; }
   if (a.tipo === "servicio" || (!puede(a, "direccion.leer") && (!usuarioId(a) || responsableId !== usuarioId(a)))) throw new ErrorPermiso("Las tareas generales las gestiona Dirección.");
 }
 async function validarTarea(a: Actor, d: Pick<z.output<typeof zTarea>, "proyectoId" | "faseId" | "padreId" | "responsableId" | "inicio" | "vence">, id?: string) {
@@ -153,11 +164,11 @@ async function guardarDependencias(tareaId: string, proyectoId: string | null, r
   if (ciclo.length || requiere.includes(tareaId)) throw new ErrorValidacion({ requiere: "Esa dependencia formaría un ciclo." });
   await bd().insert(t.tareaDependencias).values([...new Set(requiere)].map((requiereId) => ({ tareaId, requiereId })));
 }
-export async function crearTarea(a: Actor, entrada: unknown) {
+export const crearTarea = operacion("operaciones.crearTarea", async (a: Actor, entrada: unknown) => {
   exigir(a, "tareas.editar");
   const { requiere, ...d } = validar(zTarea, entrada);
-  await exigirAccesoTarea(a, d.proyectoId, d.responsableId);
   return enTransaccion(async () => {
+    await exigirAccesoTarea(a, d.proyectoId, d.responsableId);
     await validarTarea(a, d);
     const [o] = await filas<{ n: number }>(sql`select coalesce(max(orden), 0)::int + 1 as n from tareas where proyecto_id is not distinct from ${d.proyectoId}::uuid`);
     const [x] = await bd().insert(t.tareas).values({ ...d, organizacionId: a.organizacionId, orden: o!.n }).returning();
@@ -165,31 +176,32 @@ export async function crearTarea(a: Actor, entrada: unknown) {
     await auditar(a, { accion: "tarea.crear", entidad: "tarea", entidadId: x!.id, proyectoId: d.proyectoId, resumen: `Creó la tarea "${d.titulo}"` });
     return x!;
   });
-}
+});
+/** Para modificarla: debe llamarse dentro de la transacción, porque deja bloqueado el estado del proyecto. */
 async function obtenerTarea(a: Actor, id: string) {
   const [x] = z.uuid().safeParse(id).success ? await bd().select().from(t.tareas).where(and(eq(t.tareas.id, id), eq(t.tareas.organizacionId, a.organizacionId))) : [];
   if (!x) throw new ErrorNoEncontrado("La tarea");
   await exigirAccesoTarea(a, x.proyectoId, x.responsableId);
   return x;
 }
-export async function actualizarTarea(a: Actor, id: string, entrada: unknown, parcial = false) {
+export const actualizarTarea = operacion("operaciones.actualizarTarea", async (a: Actor, id: string, entrada: unknown, parcial = false) => {
   exigir(a, "tareas.editar");
-  const antes = await obtenerTarea(a, id);
-  // El proyecto y la tarea principal no cambian al editar.
-  const fijos = { proyectoId: antes.proyectoId, padreId: antes.padreId }, datos = { ...(entrada as object), ...fijos };
-  const { requiere, ...d } = parcial ? validarParcial(zTarea, datos) : validar(zTarea, datos);
   await enTransaccion(async () => {
+    const antes = await obtenerTarea(a, id);
+    // El proyecto y la tarea principal no cambian al editar.
+    const fijos = { proyectoId: antes.proyectoId, padreId: antes.padreId }, datos = { ...(entrada as object), ...fijos };
+    const { requiere, ...d } = parcial ? validarParcial(zTarea, datos) : validar(zTarea, datos);
     await validarTarea(a, { ...antes, ...d }, id);
     await bd().update(t.tareas).set(d).where(eq(t.tareas.id, id));
     if (requiere) await guardarDependencias(id, antes.proyectoId, requiere);
     await auditar(a, { accion: "tarea.actualizar", entidad: "tarea", entidadId: id, proyectoId: antes.proyectoId, resumen: `Actualizó la tarea "${d.titulo ?? antes.titulo}"`, cambios: diferencias(antes, d) });
   });
-}
-export async function cambiarEstadoTarea(a: Actor, id: string, estado: string) {
+});
+export const cambiarEstadoTarea = operacion("operaciones.cambiarEstadoTarea", async (a: Actor, id: string, estado: string) => {
   exigir(a, "tareas.editar");
   const e = validar(z.enum(claves(TAREA)), estado);
-  await obtenerTarea(a, id);
   await enTransaccion(async () => {
+    await obtenerTarea(a, id);
     const [x] = await bd().select().from(t.tareas).where(eq(t.tareas.id, id)).for("update");
     exigirTransicion("tarea", x!.estado, e);
     if (e === "en_curso" || e === "en_revision" || e === "completada") {
@@ -203,7 +215,7 @@ export async function cambiarEstadoTarea(a: Actor, id: string, estado: string) {
     await bd().update(t.tareas).set({ estado: e, completadaEn: e === "completada" ? new Date() : null }).where(eq(t.tareas.id, id));
     await auditar(a, { accion: "tarea.estado", entidad: "tarea", entidadId: id, proyectoId: x!.proyectoId, resumen: `Pasó "${x!.titulo}" a ${etiqueta(e)}`, cambios: { estado: { antes: x!.estado, despues: e } } });
   });
-}
+});
 
 /** Lectura para el panel de una tarea: basta con poder ver su proyecto, aunque esté cerrado. */
 export async function leerTarea(a: Actor, id: string) {
@@ -219,53 +231,54 @@ export async function fasesPorProyecto(a: Actor) {
   exigir(a, "proyectos.leer");
   return filas<{ id: string; nombre: string; orden: number; proyecto_id: string }>(sql`select f.id, f.nombre, f.orden, f.proyecto_id from proyecto_fases f join proyectos p on p.id = f.proyecto_id where p.organizacion_id = ${a.organizacionId} and ${proyectosVisibles(a)} order by f.proyecto_id, f.orden`);
 }
-export async function crearFase(a: Actor, proyectoId: string, entrada: unknown) {
+export const crearFase = operacion("operaciones.crearFase", async (a: Actor, proyectoId: string, entrada: unknown) => {
   exigir(a, "proyectos.editar");
-  const p = await exigirProyecto(a, proyectoId); editable(p);
   const d = validar(z.object({ nombre: zTexto(120) }), entrada);
   await enTransaccion(async () => {
-    await bd().execute(sql`select 1 from proyectos where id = ${proyectoId} for update`);
+    const p = await exigirPlanAbierto(a, proyectoId, true);
     const [n] = await filas<{ n: number }>(sql`select coalesce(max(orden), 0)::int + 1 as n from proyecto_fases where proyecto_id = ${proyectoId}`);
     const [f] = await bd().insert(t.proyectoFases).values({ proyectoId, orden: n!.n, nombre: d.nombre }).returning();
     await auditar(a, { accion: "fase.crear", entidad: "proyecto", entidadId: proyectoId, proyectoId, resumen: `Agregó la fase ${d.nombre} a ${p.codigo}`, cambios: { faseId: f!.id } });
   });
-}
+});
 
 /* ---------- Hitos y entregables ---------- */
-export async function crearHito(a: Actor, proyectoId: string, entrada: unknown) {
+export const crearHito = operacion("operaciones.crearHito", async (a: Actor, proyectoId: string, entrada: unknown) => {
   exigir(a, "proyectos.editar");
-  const p = await exigirProyecto(a, proyectoId); editable(p);
   const d = validar(z.object({ nombre: zTexto(200), fecha: zFecha }), entrada);
   await enTransaccion(async () => {
+    await exigirPlanAbierto(a, proyectoId);
     const [h] = await bd().insert(t.hitos).values({ ...d, proyectoId }).returning();
     await auditar(a, { accion: "hito.crear", entidad: "hito", entidadId: h!.id, proyectoId, resumen: `Agregó el hito "${d.nombre}"` });
   });
-}
-export async function alternarHito(a: Actor, id: string) {
+});
+export const alternarHito = operacion("operaciones.alternarHito", async (a: Actor, id: string) => {
   exigir(a, "proyectos.editar");
-  const [h] = await bd().select().from(t.hitos).where(eq(t.hitos.id, validar(zId, id)));
-  if (!h) throw new ErrorNoEncontrado("El hito");
-  editable(await exigirProyecto(a, h.proyectoId));
   await enTransaccion(async () => {
+    const [previo] = await bd().select().from(t.hitos).where(eq(t.hitos.id, validar(zId, id)));
+    if (!previo) throw new ErrorNoEncontrado("El hito");
+    await exigirPlanAbierto(a, previo.proyectoId);
+    const h = (await bd().select().from(t.hitos).where(eq(t.hitos.id, id)).for("update"))[0]!;
     await bd().update(t.hitos).set({ cumplidoEn: h.cumplidoEn ? null : hoy() }).where(eq(t.hitos.id, id));
     await auditar(a, { accion: "hito.estado", entidad: "hito", entidadId: id, proyectoId: h.proyectoId, resumen: `${h.cumplidoEn ? "Reabrió" : "Cumplió"} el hito "${h.nombre}"` });
   });
-}
+});
 async function obtenerEntregable(a: Actor, id: string) {
   const [e] = z.uuid().safeParse(id).success ? await bd().select().from(t.entregables).where(eq(t.entregables.id, id)) : [];
   if (!e) throw new ErrorNoEncontrado("El entregable");
   return { ...e, proyecto: await exigirProyecto(a, e.proyectoId) };
 }
 export { obtenerEntregable as leerEntregable };
-export async function actualizarEntregable(a: Actor, id: string, entrada: unknown) {
+export const actualizarEntregable = operacion("operaciones.actualizarEntregable", async (a: Actor, id: string, entrada: unknown) => {
   exigir(a, "proyectos.editar");
-  const e = await obtenerEntregable(a, id); editable(e.proyecto);
   const d = validarParcial(z.object({ nombre: zTexto(200), vence: zFechaOpcional }), entrada);
   await enTransaccion(async () => {
+    const e = await obtenerEntregable(a, id);
+    await exigirPlanAbierto(a, e.proyectoId);
     await bd().update(t.entregables).set(d).where(eq(t.entregables.id, id));
     await auditar(a, { accion: "entregable.actualizar", entidad: "entregable", entidadId: id, proyectoId: e.proyectoId, resumen: `Actualizó el entregable "${d.nombre ?? e.nombre}"`, cambios: diferencias(e, d) });
   });
-}
+});
 export async function entregablesDe(a: Actor, proyectoId: string) {
   await exigirProyecto(a, proyectoId);
   return filas<{ id: string; nombre: string; estado: string; vence: string | null; documento_id: string | null; documento: string | null; revisiones: { numero: number; resultado: string; observaciones: string | null; autor: string | null; fecha: string }[] }>(sql`
@@ -273,23 +286,23 @@ export async function entregablesDe(a: Actor, proyectoId: string) {
       coalesce((select json_agg(json_build_object('numero', r.numero, 'resultado', r.resultado, 'observaciones', r.observaciones, 'autor', u.nombre, 'fecha', r.creado_en) order by r.numero desc) from entregable_revisiones r left join usuarios u on u.id = r.autor_id where r.entregable_id = e.id), '[]') as revisiones
     from entregables e left join documentos d on d.id = e.documento_id where e.proyecto_id = ${proyectoId} order by e.vence nulls last, e.creado_en, e.nombre`);
 }
-export async function crearEntregable(a: Actor, proyectoId: string, entrada: unknown) {
+export const crearEntregable = operacion("operaciones.crearEntregable", async (a: Actor, proyectoId: string, entrada: unknown) => {
   exigir(a, "proyectos.editar");
-  editable(await exigirProyecto(a, proyectoId));
   const d = validar(z.object({ nombre: zTexto(200), vence: zFechaOpcional }), entrada);
   await enTransaccion(async () => {
+    await exigirPlanAbierto(a, proyectoId);
     const [e] = await bd().insert(t.entregables).values({ ...d, proyectoId }).returning();
     await auditar(a, { accion: "entregable.crear", entidad: "entregable", entidadId: e!.id, proyectoId, resumen: `Agregó el entregable "${d.nombre}"` });
   });
-}
+});
 /** Cada cambio de estado de un entregable queda como una revisión numerada. */
-export async function revisarEntregable(a: Actor, id: string, entrada: unknown) {
+export const revisarEntregable = operacion("operaciones.revisarEntregable", async (a: Actor, id: string, entrada: unknown) => {
   exigir(a, "proyectos.editar");
   const d = validar(z.object({ estado: z.enum(claves(ENTREGABLE)), observaciones: zTextoOpcional(2000), documentoId: zIdOpcional }), entrada);
   await enTransaccion(async () => {
-    const [e] = await bd().select().from(t.entregables).where(eq(t.entregables.id, validar(zId, id))).for("update");
-    if (!e) throw new ErrorNoEncontrado("El entregable");
-    editable(await exigirProyecto(a, e.proyectoId));
+    // Siempre primero el proyecto y después su contenido: el mismo orden en todas las operaciones evita bloqueos cruzados.
+    await exigirPlanAbierto(a, (await obtenerEntregable(a, validar(zId, id))).proyectoId);
+    const e = (await bd().select().from(t.entregables).where(eq(t.entregables.id, id)).for("update"))[0]!;
     exigirTransicion("entregable", e.estado, d.estado);
     if (d.estado === "observado" && !d.observaciones) throw new ErrorValidacion({ observaciones: "Describe qué debe corregirse." });
     if (d.documentoId) {
@@ -301,7 +314,7 @@ export async function revisarEntregable(a: Actor, id: string, entrada: unknown) 
     await bd().update(t.entregables).set({ estado: d.estado, ...(d.documentoId ? { documentoId: d.documentoId } : {}) }).where(eq(t.entregables.id, id));
     await auditar(a, { accion: "entregable.revisar", entidad: "entregable", entidadId: id, proyectoId: e.proyectoId, resumen: `Dejó "${e.nombre}" en ${etiqueta(d.estado)}`, cambios: { estado: { antes: e.estado, despues: d.estado }, observaciones: d.observaciones } });
   });
-}
+});
 
 /* ---------- Plantillas ---------- */
 const zContenido = z.array(z.object({ nombre: zTexto(120), tareas: z.array(z.object({ titulo: zTexto(300), dias: z.number().int().min(0).max(365).optional(), entregable: z.boolean().optional(), subtareas: z.array(zTexto(300)).optional() })).max(200) })).min(1).max(40);
@@ -312,7 +325,7 @@ export async function listarPlantillas(a: Actor) {
     from plantillas p join plantilla_versiones v on v.plantilla_id = p.id where p.organizacion_id = ${a.organizacionId} and p.archivada_en is null order by p.nombre, v.version desc`);
 }
 /** Crea la plantilla o, si el nombre ya existe, su versión siguiente. Las versiones anteriores no cambian. */
-export async function guardarPlantilla(a: Actor, entrada: unknown) {
+export const guardarPlantilla = operacion("operaciones.guardarPlantilla", async (a: Actor, entrada: unknown) => {
   exigir(a, "proyectos.editar");
   const d = validar(z.object({ nombre: zTexto(120), descripcion: zTextoOpcional(500), notas: zTextoOpcional(500), contenido: zContenido }), entrada);
   return enTransaccion(async () => {
@@ -322,7 +335,7 @@ export async function guardarPlantilla(a: Actor, entrada: unknown) {
     await auditar(a, { accion: "plantilla.version", entidad: "plantilla", entidadId: p!.id, resumen: `Publicó la versión ${n!.n} de la plantilla ${d.nombre}` });
     return v!;
   });
-}
+});
 
 /** Eventos con fecha de los proyectos visibles, para el calendario. */
 export async function agenda(a: Actor, desde: string, hasta: string) {
