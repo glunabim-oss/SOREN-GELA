@@ -1,4 +1,4 @@
-/* SOREN · tokens visuales GELA. Versión 1.1.0.
+/* SOREN · tokens visuales GELA. Versión 1.2.0.
    Procedencia: interfaz de LIV (tokens de color, tipografía y degradado) y logotipo de GELA Engineering Lab.
    Son una copia propia: SOREN no lee archivos ni servicios de LIV. Uso, contraste y cambios: docs/identidad-visual.md.
    Este es el único archivo de estilos que declara colores; npm run auditar lo comprueba. */
@@ -23,4 +23,6 @@
   --area-comercial: #0079b8; --area-operaciones: #0b66d8; --area-finanzas: #0a7f52; --area-direccion: #0b2f63;
   /* Escenas: el edificio y la obra */
   --sale: #c56a12; --etapa-1: #7ccff5; --etapa-2: #35b3ee; --etapa-3: #0a9add; --etapa-4: #0077b6; --congelado: #5aa9b8; --fantasma: #8fb4de; --suelo: #eaf4fd; --suelo-canto: #a9c8ec; --traza: #cfe2f6; --calle: #dbe9f8; --fase-hecha: #5fd0ff; --fase-resto: #d6f1ff; --noche: #001a3c;
+  /* Escenas: el río de Comercial. Las burbujas llevan texto blanco: conservan 4,5:1 */
+  --agua-1: #e3f5fe; --agua-2: #a5dcf8; --agua-3: #4dbdf0; --bola-1: #1a78ab; --bola-2: #0f6a9c; --bola-3: #04598a; --bola-4: #00456d;
 }

@@ -21,14 +21,16 @@ const filtros = (hoy: string) => ({
 type Filtro = keyof ReturnType<typeof filtros>;
 const actual = (p: ProyectoObra) => p.fases.findIndex((f) => f.id === p.fase_actual_id);
 
-interface Props { proyectos: ProyectoObra[]; hoy: string; edita: boolean; personas: { id: string; nombre: string }[]; elegido?: string; filtro?: string }
-export function Obra({ proyectos, hoy, edita, personas, elegido, filtro }: Props) {
+interface Props { proyectos: ProyectoObra[]; hoy: string; edita: boolean; personas: { id: string; nombre: string }[]; elegido?: string; filtro?: string; nace?: boolean }
+export function Obra({ proyectos, hoy, edita, personas, elegido, filtro, nace }: Props) {
   const F = filtros(hoy), [fil, setFil] = useState<Filtro>(filtro && Object.hasOwn(F, filtro) ? (filtro as Filtro) : "todos");
   const [sel, setSel] = useState(elegido && proyectos.some((p) => p.id === elegido) ? elegido : null);
   const p = proyectos.find((x) => x.id === sel) ?? proyectos.find((x) => F[fil].es(x) && x.atraso) ?? proyectos.find(F[fil].es) ?? proyectos[0]!;
   // Lo elegido queda en la dirección: recargar o compartir el enlace abre lo mismo.
   const anotar = (s: string | null, f: Filtro) => { const q = new URLSearchParams(); if (f !== "todos") q.set("filtro", f); if (s) q.set("proyecto", s); history.replaceState(null, "", q.size ? `?${q}` : location.pathname); };
   const elegir = (id: string) => { setSel(id); anotar(id, fil); };
+  // La caída del proyecto recién creado se ve una vez: al recargar ya está en su lugar.
+  useEffect(() => { if (nace) { const q = new URLSearchParams(location.search); q.delete("nace"); history.replaceState(null, "", `?${q}`); } }, [nace]);
   const filtrar = (f: Filtro) => { const s = sel && F[f].es(p) ? sel : null; setFil(f); setSel(s); anotar(s, f); };
   return <div className="escena" data-area="operaciones">
     <div className="escena-campo">
@@ -36,13 +38,13 @@ export function Obra({ proyectos, hoy, edita, personas, elegido, filtro }: Props
         <nav className="escena-atajos" aria-label="Más de Operaciones"><Link href="/operaciones/proyectos">Ver como tabla</Link><Link href="/operaciones/calendario">Calendario</Link><Link href="/operaciones/plantillas">Plantillas</Link></nav>
         <div className="escena-filtros" role="group" aria-label="Destacar proyectos">{(Object.keys(F) as Filtro[]).map((k) => { const c = proyectos.filter(F[k].es).length; return (k === "todos" || c > 0 || k === fil) && <button key={k} type="button" className="chip" aria-pressed={fil === k} onClick={() => filtrar(k)}>{F[k].t} {c}</button>; })}</div>
       </header>
-      <Maqueta proyectos={proyectos} elegido={p.id} pasa={F[fil].es} elegir={elegir} />
+      <Maqueta proyectos={proyectos} elegido={p.id} pasa={F[fil].es} elegir={elegir} nace={nace ? elegido : undefined} />
     </div>
     <Ficha key={p.id} p={p} hoy={hoy} edita={edita} personas={personas} />
   </div>;
 }
 
-function Maqueta({ proyectos, elegido, pasa, elegir }: { proyectos: ProyectoObra[]; elegido: string; pasa: (p: ProyectoObra) => boolean; elegir: (id: string) => void }) {
+function Maqueta({ proyectos, elegido, pasa, elegir, nace }: { nace?: string; proyectos: ProyectoObra[]; elegido: string; pasa: (p: ProyectoObra) => boolean; elegir: (id: string) => void }) {
   const total = proyectos.length, filas = total <= 3 ? 1 : total <= 10 ? 2 : total <= 18 ? 3 : total <= 32 ? 4 : 5, cols = Math.ceil(total / filas), SX = 4.1, SY = filas > 2 ? 5.4 : 6.6, L = 2.3, U = 40;
   const mayor = Math.max(8, ...proyectos.map((p) => p.fases.length)), h = 3.52 / mayor, X = cols * SX + 0.6, Y = (filas - 1) * SY + 3.4;
   const W = Math.round((X + Y + 2.4) * 0.866 * U + 40), H = Math.round(((X + Y + 1.6) * 0.5 + 3.5) * U), { P, Caja, Plano, Linea } = isometria(U, (Y + 1.6) * 0.866 * U + 20, 3.4 * U + 20);
@@ -58,7 +60,7 @@ function Maqueta({ proyectos, elegido, pasa, elegir }: { proyectos: ProyectoObra
       <Plano l={[[-1, -1, -0.6], [X + 0.6, -1, -0.6], [X + 0.6, Y + 0.6, -0.6], [-1, Y + 0.6, -0.6]]} clase="sombra-suelo obra-sombra" /><Caja x={-1} y={-1} z={-0.3} w={X + 1} d={Y + 1} h={0.3} c="--suelo-canto" clase="suelo" />
       {Array.from({ length: Math.ceil(X) }, (_, x) => <Linea key={x} l={[[x, -1], [x, Y]]} clase="traza" />)}{Array.from({ length: Math.ceil(Y) }, (_, y) => <Linea key={y} l={[[-1, y], [X, y]]} clase="traza" />)}
       {Array.from({ length: filas - 1 }, (_, i) => { const y = (i + 1) * SY - (SY - 3.1) / 2 + 0.05, a = (SY - 3.1) * 0.28; return <g key={i}><Plano l={[[-1, y - a], [X, y - a], [X, y + a], [-1, y + a]]} clase="calle" /><Linea l={[[-0.6, y], [X - 0.4, y]]} clase="eje" /></g>; })}
-      {puestos.map(({ p, x, y }) => { const va = actual(p), frio = p.estado === "congelado"; return <g key={p.id} className="torre" data-apagada={!pasa(p)} onClick={() => elegir(p.id)}>
+      {puestos.map(({ p, x, y }) => { const va = actual(p), frio = p.estado === "congelado"; return <g key={p.id} className={nace === p.id ? "torre nace" : "torre"} data-apagada={!pasa(p)} onClick={() => elegir(p.id)}>
         {p.fases.length ? p.fases.map((f, i) => <Caja key={f.id} x={x} y={y} z={i * h} w={L} d={L} h={h * 0.86} c={i > va ? "--fantasma" : frio ? "--congelado" : i === va ? "--cian" : "--area-operaciones"} clase={i > va ? "fan" : i === va && sube === p.id ? "sube" : ""} />) : <Caja x={x} y={y} w={L} d={L} h={0.16} c="--fantasma" clase="fan" />}</g>; })}
     </svg>
     {puestos.map(({ p, x, y }) => { const [a, b] = P(x + L / 2, y + L / 2, Math.max(1, p.fases.length) * h + 0.42); return <button key={p.id} type="button" className="ficha-obra" data-atraso={p.atraso} data-apagada={!pasa(p)} aria-pressed={p.id === elegido} title={`${p.codigo} · ${p.nombre}`} onClick={() => elegir(p.id)} style={{ left: `${((a / W) * 100).toFixed(2)}%`, top: `${((b / H) * 100).toFixed(2)}%` }}>{p.atraso && <i className="faro" aria-hidden="true" />}<span>{p.nombre}</span>{p.atraso && <span className="oculto">, con atraso</span>}{p.estado === "congelado" && <span className="oculto">, congelado</span>}</button>; })}

@@ -10,7 +10,7 @@ interface Proyecto { id: string; codigo: string; nombre: string; estado: string 
 const Signo = ({ escena }: { escena?: boolean }) => <svg className="signo" viewBox="0 0 16 16" aria-hidden="true">{escena ? <path d="M3 13V8M8 13V3M13 13V6" /> : <path d="M2.500 3.500h11v9h-11zM2.500 6.500h11M6.500 6.500v6" />}</svg>;
 const CARPETAS = [["en_desarrollo", "En desarrollo"], ["congelado", "Congelados"], ["terminado", "Terminados"]] as const;
 /** Pantallas que ocupan todo el ancho: el edificio y las áreas que ya tienen su propia forma de trabajar. */
-const ESCENAS = ["/", "/operaciones"];
+const ESCENAS = ["/", "/comercial", "/operaciones"];
 const bajo = (ruta: string, base: string) => ruta === base || ruta.startsWith(`${base}/`);
 
 /** Marco de la aplicación: departamentos arriba (abajo en el celular), cuenta a la derecha y los tableros del área a la izquierda. */

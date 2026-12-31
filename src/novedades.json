@@ -1,5 +1,15 @@
 [
   {
+    "version": "0.6.0",
+    "tipo": "menor",
+    "novedades": [
+      "Comercial es un río: las oportunidades avanzan como burbujas hasta «Ganada», con el tamaño de su monto",
+      "Al soltar una oportunidad en «Ganada» se adjudica y su proyecto aparece en la obra de Operaciones",
+      "Los próximos pasos con cada cliente se ven por fecha, y los atrasados resaltan",
+      "El panel comercial anterior sigue en Comercial, Panel"
+    ]
+  },
+  {
     "version": "0.5.0",
     "tipo": "menor",
     "novedades": [

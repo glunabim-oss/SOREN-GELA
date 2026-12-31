@@ -10,7 +10,7 @@ import { archivoDe } from "../archivo";
 export const crearCliente = async (f: FormData) => ejecutar(async (a) => { const x = await c.crearCliente(a, campos(f)); return { mensaje: "Cliente creado.", ir: `/comercial/clientes?elemento=${x.id}` }; });
 export const editarCliente = async (id: string, f: FormData) => ejecutar(async (a) => { await c.actualizarCliente(a, id, campos(f)); return "Cliente actualizado."; });
 export const crearContacto = async (clienteId: string, f: FormData) => ejecutar(async (a) => { await c.crearContacto(a, { ...campos(f), clienteId }); return "Contacto agregado."; });
-export const crearOportunidad = async (f: FormData) => ejecutar(async (a) => { const x = await c.crearOportunidad(a, { ...campos(f), esLicitacion: marcado(f, "esLicitacion") }); return { mensaje: "Oportunidad creada.", ir: `/comercial/oportunidades?elemento=${x.id}` }; });
+export const crearOportunidad = async (f: FormData) => ejecutar(async (a) => { const x = await c.crearOportunidad(a, { ...campos(f), esLicitacion: marcado(f, "esLicitacion") }); return { mensaje: "Oportunidad creada.", ir: marcado(f, "$rio") ? `/comercial?oportunidad=${x.id}` : `/comercial/oportunidades?elemento=${x.id}` }; });
 export const editarOportunidad = async (id: string, f: FormData) => ejecutar(async (a) => { await c.actualizarOportunidad(a, id, { ...campos(f), esLicitacion: marcado(f, "esLicitacion") }); return "Oportunidad actualizada."; });
 export const moverOportunidad = async (id: string, estado: string) => ejecutar((a) => c.cambiarEstadoOportunidad(a, id, { estado }));
 export const perderOportunidad = async (id: string, f: FormData) => ejecutar(async (a) => { await c.cambiarEstadoOportunidad(a, id, { estado: "perdida", motivoPerdida: texto(f, "motivoPerdida") }); return "Oportunidad cerrada como perdida."; });
@@ -36,4 +36,4 @@ export const aprobarPresupuesto = async (id: string, oportunidadId: string, f: F
   await c.aprobarPresupuesto(a, id, { documentoVersionId, aceptarVencido: marcado(f, "aceptarVencido") });
   return "Presupuesto aprobado. Ya puedes adjudicar.";
 });
-export const adjudicarPresupuesto = async (id: string, f: FormData) => ejecutar(async (a) => { const r = await adjudicar(a, id, campos(f)); return { mensaje: r.yaExistia ? `Ya estaba adjudicado como ${r.codigo}. No se creó nada nuevo.` : `Proyecto ${r.codigo} creado con sus cuotas previstas.`, ir: `/proyectos/${r.proyectoId}` }; });
+export const adjudicarPresupuesto = async (id: string, f: FormData) => ejecutar(async (a) => { const r = await adjudicar(a, id, campos(f)); return { mensaje: r.yaExistia ? `Ya estaba adjudicado como ${r.codigo}. No se creó nada nuevo.` : `Proyecto ${r.codigo} creado con sus cuotas previstas.`, ir: marcado(f, "$obra") ? `/operaciones?proyecto=${r.proyectoId}${r.yaExistia ? "" : "&nace=1"}` : `/proyectos/${r.proyectoId}` }; });

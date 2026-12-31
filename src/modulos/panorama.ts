@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { abreviar, aTexto, aUnidades, type Moneda } from "@/dominio/dinero";
+import { abreviarTotales, type Moneda } from "@/dominio/dinero";
 import { hoy, sumarDias } from "@/dominio/fechas";
 import { proyectosEnObra, listarTareas } from "./operaciones";
 import { type Actor, filas, puede, usuarioId } from "./nucleo";
@@ -14,13 +14,6 @@ export interface Edificio {
 }
 const ETAPAS = ["nueva", "en_estudio", "propuesta_enviada", "pre_cierre"];
 type Monto = { moneda: Moneda; monto: string };
-/** Las monedas nunca se suman entre sí: cada una queda con su total. */
-function porMoneda(l: Monto[]): string[] {
-  const m = new Map<Moneda, bigint>();
-  for (const x of l) m.set(x.moneda, (m.get(x.moneda) ?? 0n) + aUnidades(x.monto));
-  return [...m].map(([k, v]) => abreviar(aTexto(v), k));
-}
-
 async function comercial(a: Actor): Promise<Edificio["comercial"]> {
   const l = await filas<{ estado: string; moneda: Moneda | null; neto: string | null; proxima: string | null }>(sql`
     select o.estado, pr.moneda, pr.neto, s.proxima_fecha::text as proxima from oportunidades o
@@ -29,7 +22,7 @@ async function comercial(a: Actor): Promise<Edificio["comercial"]> {
     where o.organizacion_id = ${a.organizacionId} and o.estado not in ('ganada','perdida') order by o.creado_en desc limit 300`);
   const mayor = (m: Moneda | null) => Math.max(1, ...l.filter((x) => x.moneda === m).map((x) => Number(x.neto)));
   return { abiertas: l.map((x) => ({ etapa: Math.max(0, ETAPAS.indexOf(x.estado)), peso: x.neto ? Number(x.neto) / mayor(x.moneda) : 0 })), porCerrar: l.filter((x) => x.estado === "pre_cierre").length,
-    neto: porMoneda(l.flatMap((x) => (x.moneda && x.neto ? [{ moneda: x.moneda, monto: x.neto }] : []))), atrasados: l.filter((x) => x.proxima && x.proxima < hoy()).length };
+    neto: abreviarTotales(l.flatMap((x) => (x.moneda && x.neto ? [{ moneda: x.moneda, monto: x.neto }] : []))), atrasados: l.filter((x) => x.proxima && x.proxima < hoy()).length };
 }
 async function operaciones(a: Actor): Promise<Edificio["operaciones"]> {
   const l = await proyectosEnObra(a), obra = l.filter((p) => p.estado === "en_desarrollo"), dia = hoy(), limite = sumarDias(dia, 15);
@@ -53,7 +46,7 @@ async function finanzas(a: Actor): Promise<Edificio["finanzas"]> {
   const veces = Map.groupBy(l, (x) => x.moneda), principal = [...veces].sort((p, q) => q[1].length - p[1].length)[0]?.[0], suyas = l.filter((x) => x.moneda === principal);
   const meses = indices.map((i) => { const de = (c: string) => Number(suyas.find((x) => x.mes === i && x.clase === c)?.monto ?? 0); return { entro: de("entro"), porEntrar: de("porEntrar"), salio: de("salio"), porSalir: de("porSalir") }; });
   const tope = Math.max(1, ...meses.flatMap((x) => [x.entro + x.porEntrar, x.salio + x.porSalir]));
-  return { meses: meses.map((x) => ({ entro: x.entro / tope, porEntrar: x.porEntrar / tope, salio: x.salio / tope, porSalir: x.porSalir / tope })), proximo: porMoneda(deuda.filter((x) => !x.vencida)), vencido: porMoneda(deuda.filter((x) => x.vencida)) };
+  return { meses: meses.map((x) => ({ entro: x.entro / tope, porEntrar: x.porEntrar / tope, salio: x.salio / tope, porSalir: x.porSalir / tope })), proximo: abreviarTotales(deuda.filter((x) => !x.vencida)), vencido: abreviarTotales(deuda.filter((x) => x.vencida)) };
 }
 async function direccion(a: Actor): Promise<Edificio["direccion"]> {
   const [x] = await filas<{ pendientes: number; alertas: number }>(sql`select (select count(*)::int from propuestas where organizacion_id = ${a.organizacionId} and estado = 'pendiente') as pendientes,

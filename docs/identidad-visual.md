@@ -4,7 +4,7 @@ SOREN usa el formato **GELA Engineering Lab**, el mismo de LIV: marino y cian de
 
 | | |
 |---|---|
-| Fuente única de colores, medidas y letra | `src/app/tokens.css`, versión 1.1.0 |
+| Fuente única de colores, medidas y letra | `src/app/tokens.css`, versión 1.2.0 |
 | Colores de estados y grupos en tableros | `src/ui/colores.ts` |
 | Procedencia | Interfaz de LIV (`ui/cara.css`) y logotipo de GELA, copiados en diciembre de 2026 |
 | Recursos propios | `src/ui/marca/`: logo, plano de fondo, nombre SOREN y letra Selawik (OFL 1.1) |

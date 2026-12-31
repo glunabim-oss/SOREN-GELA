@@ -4,10 +4,10 @@ import { operacion } from "@/contratos/operacion";
 import { bd, enTransaccion, restriccionViolada } from "@/datos/conexion";
 import * as t from "@/datos/esquema";
 import { calcularPresupuesto, planificarCuotas } from "@/dominio/cuotas";
-import { sumaCien, type Moneda } from "@/dominio/dinero";
+import { abreviar, abreviarTotales, formatear, sumaCien, type Moneda } from "@/dominio/dinero";
 import { ErrorConflicto, ErrorNegocio, ErrorNoEncontrado, ErrorValidacion } from "@/dominio/errores";
 import { claves, etiqueta, exigirTransicion, OPORTUNIDAD, type EstadoOportunidad } from "@/dominio/estados";
-import { hoy } from "@/dominio/fechas";
+import { hoy, ZONA } from "@/dominio/fechas";
 import { TIPOS_PROYECTO } from "@/dominio/codigos";
 import { type Actor, auditar, contiene, diferencias, exigir, exigirUsuarioDeOrg, filas, paginar, usuarioId, validar, validarParcial, zFechaOpcional, zId, zIdOpcional, zImporte, zMoneda, zPuntos, zTexto, zTextoOpcional } from "./nucleo";
 
@@ -140,6 +140,32 @@ export async function listarOportunidades(a: Actor, f: { q?: string; estado?: st
       and ${f.tipo ? sql`o.tipo = ${f.tipo}` : sql`true`} and ${f.clienteId ? sql`o.cliente_id = ${f.clienteId}` : sql`true`} and ${f.licitacion ? sql`o.es_licitacion` : sql`true`}
       and (${contiene(sql`o.nombre`, f.q)} or ${f.q ? contiene(sql`c.nombre`, f.q) : sql`false`})
     order by ${orden}, o.id`, f.pagina, f.porPagina);
+}
+export const ETAPAS_ABIERTAS = ["nueva", "en_estudio", "propuesta_enviada", "pre_cierre"] as const;
+export interface PresupuestoRio { id: string; version: number; estado: string; neto: string; netoCorto: string; total: string; cuotas: number }
+export interface OportunidadRio { id: string; nombre: string; cliente: string; tipo: string; estado: string; esLicitacion: boolean; responsableId: string | null; responsable: string | null; cierreEstimado: string | null; paso: string | null; fechaPaso: string | null; atrasada: boolean; presupuesto: PresupuestoRio | null; /** Neto frente al mayor de su misma moneda, de 0 a 1. Solo sirve para dibujar. */ peso: number }
+export interface Rio { oportunidades: OportunidadRio[]; etapas: { id: string; n: number; neto: string[] }[]; neto: string[]; ganadas: number; perdidas: number }
+/** Las oportunidades abiertas con su presupuesto vigente y su próximo paso, más lo ganado y perdido en el año. Es lo que dibuja Comercial. */
+export async function rioComercial(a: Actor): Promise<Rio> {
+  exigir(a, "comercial.leer");
+  type Fila = Omit<OportunidadRio, "presupuesto" | "peso" | "atrasada"> & { p: { id: string; version: number; estado: string; moneda: Moneda; neto: string; total: string; cuotas: number } | null };
+  const dia = hoy(), [l, [cierre]] = await Promise.all([
+    filas<Fila>(sql`
+      select o.id, o.nombre, c.nombre as cliente, o.tipo, o.estado, o.es_licitacion as "esLicitacion", o.responsable_id as "responsableId", u.nombre as responsable, o.cierre_estimado::text as "cierreEstimado", s.proxima_accion as paso, s.proxima_fecha::text as "fechaPaso", pr.p
+      from oportunidades o join clientes c on c.id = o.cliente_id left join usuarios u on u.id = o.responsable_id
+        left join lateral (select json_build_object('id', x.id, 'version', x.version, 'estado', x.estado, 'moneda', x.moneda, 'neto', x.neto::text, 'total', x.total::text, 'cuotas', (select count(*)::int from presupuesto_hitos h where h.presupuesto_id = x.id)) as p from presupuestos x where x.oportunidad_id = o.id order by (x.estado = 'aprobado') desc, x.version desc limit 1) pr on true
+        left join lateral (select proxima_accion, proxima_fecha from seguimientos where oportunidad_id = o.id order by creado_en desc limit 1) s on true
+      where o.organizacion_id = ${a.organizacionId} and o.estado not in ('ganada','perdida') order by o.creado_en desc limit 500`),
+    filas<{ ganadas: number; perdidas: number }>(sql`select count(*) filter (where estado = 'ganada')::int as ganadas, count(*) filter (where estado = 'perdida')::int as perdidas from oportunidades where organizacion_id = ${a.organizacionId} and (cerrada_en at time zone ${ZONA})::date >= ${`${dia.slice(0, 4)}-01-01`}`),
+  ]);
+  const mayor = (m: Moneda) => Math.max(1, ...l.filter((x) => x.p?.moneda === m).map((x) => Number(x.p!.neto)));
+  const netos = (de: Fila[]) => abreviarTotales(de.flatMap((x) => (x.p ? [{ moneda: x.p.moneda, monto: x.p.neto }] : [])));
+  return {
+    oportunidades: l.map(({ p, ...x }) => ({ ...x, atrasada: !!x.fechaPaso && x.fechaPaso < dia, peso: p ? Number(p.neto) / mayor(p.moneda) : 0,
+      presupuesto: p && { id: p.id, version: p.version, estado: p.estado, cuotas: p.cuotas, neto: formatear(p.neto, p.moneda), netoCorto: abreviar(p.neto, p.moneda), total: formatear(p.total, p.moneda) } })),
+    etapas: ETAPAS_ABIERTAS.map((id) => { const suyas = l.filter((x) => x.estado === id); return { id, n: suyas.length, neto: netos(suyas) }; }),
+    neto: netos(l), ...cierre!,
+  };
 }
 export const registrarSeguimiento = operacion("comercial.registrarSeguimiento", async (a: Actor, entrada: unknown) => {
   exigir(a, "comercial.editar");
