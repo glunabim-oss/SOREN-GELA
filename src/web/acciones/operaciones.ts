@@ -1,5 +1,6 @@
 "use server";
 import { ErrorValidacion } from "@/dominio/errores";
+import { planificarProyecto } from "@/modulos/adjudicacion";
 import * as d from "@/modulos/documentos";
 import * as o from "@/modulos/operaciones";
 import * as p from "@/modulos/portal";
@@ -8,6 +9,7 @@ import { campos, ejecutar, texto, varios } from "../ejecutar";
 
 export const editarProyecto = async (id: string, f: FormData) => ejecutar(async (a) => { await o.actualizarProyecto(a, id, campos(f)); return "Proyecto actualizado."; });
 export const cambiarEstadoProyecto = async (id: string, f: FormData) => ejecutar(async (a) => { await o.cambiarEstadoProyecto(a, id, campos(f)); return "Estado general actualizado."; });
+export const aplicarPlantilla = async (id: string, f: FormData) => ejecutar(async (a) => { await planificarProyecto(a, id, campos(f)); return "Plan creado desde la plantilla."; });
 export const cambiarFase = async (id: string, faseId: string) => ejecutar((a) => o.cambiarFase(a, id, faseId));
 export const agregarMiembro = async (id: string, f: FormData) => ejecutar(async (a) => { await o.modificarEquipo(a, id, campos(f)); return "Equipo actualizado."; });
 export const quitarMiembro = async (id: string, usuarioId: string) => ejecutar(async (a) => { await o.modificarEquipo(a, id, { usuarioId, quitar: true }); return "Persona quitada del equipo."; });

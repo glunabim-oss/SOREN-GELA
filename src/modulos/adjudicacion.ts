@@ -7,7 +7,7 @@ import { ErrorConflicto, ErrorNegocio, ErrorNoEncontrado } from "@/dominio/error
 import { hoy, sumarDias } from "@/dominio/fechas";
 import { hitosDePresupuesto, moverOportunidad, obtenerOportunidad, obtenerPresupuesto } from "./comercial";
 import { encolar } from "./trabajos";
-import { type Actor, auditar, exigir, exigirUsuarioDeOrg, filas, validar, zFecha, zIdOpcional, zTexto, zTextoOpcional } from "./nucleo";
+import { type Actor, auditar, exigir, exigirProyecto, exigirUsuarioDeOrg, filas, validar, zFecha, zId, zIdOpcional, zTexto, zTextoOpcional } from "./nucleo";
 
 /** Quién usa ya un código, comparado en su forma normalizada. */
 export async function buscarCodigo(organizacionId: string, codigo: string) {
@@ -98,4 +98,20 @@ export async function aplicarPlantilla(a: Actor, proyectoId: string, versionId: 
     }
   }
   await bd().update(t.proyectos).set({ plantillaVersionId: versionId, faseActualId: primera, terminoPrevisto: dia ? sumarDias(inicio, dia) : null }).where(eq(t.proyectos.id, proyectoId));
+}
+
+/** Da un plan completo a un proyecto que nació sin plantilla (adjudicado sin ella o importado). Solo si aún no tiene fases. */
+export async function planificarProyecto(a: Actor, id: string, entrada: unknown) {
+  exigir(a, "proyectos.editar");
+  const d = validar(z.object({ plantillaVersionId: zId, inicio: zFecha }), entrada);
+  await exigirProyecto(a, id);
+  await enTransaccion(async () => {
+    const [p] = await bd().select().from(t.proyectos).where(eq(t.proyectos.id, id)).for("update");
+    if (p!.estado !== "en_desarrollo" && p!.estado !== "congelado") throw new ErrorNegocio("El proyecto está cerrado.");
+    if ((await bd().select().from(t.proyectoFases).where(eq(t.proyectoFases.proyectoId, id)).limit(1)).length) throw new ErrorNegocio("Este proyecto ya tiene fases. Una plantilla solo se aplica a un proyecto sin plan.");
+    await aplicarPlantilla(a, id, d.plantillaVersionId, d.inicio);
+    // Los plazos ya acordados tienen prioridad sobre los que sugiere la plantilla.
+    if (p!.terminoPrevisto) await bd().update(t.proyectos).set({ terminoPrevisto: p!.terminoPrevisto }).where(eq(t.proyectos.id, id));
+    await auditar(a, { accion: "proyecto.plantilla", entidad: "proyecto", entidadId: id, proyectoId: id, resumen: `Aplicó una plantilla de trabajo a ${p!.codigo}` });
+  });
 }

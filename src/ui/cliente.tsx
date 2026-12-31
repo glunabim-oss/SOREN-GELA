@@ -47,7 +47,10 @@ export function Navegacion({ enlaces, pie }: { enlaces: Enlace[]; pie: ReactNode
 }
 export function Pestanas({ base, items }: { base: string; items: { ruta: string; texto: string }[] }) {
   const ruta = usePathname();
-  return <nav className="pestanas" aria-label="Secciones">{items.map((i) => { const r = base + i.ruta; return <Link key={r} href={r} aria-current={ruta === r ? "page" : undefined}>{i.texto}</Link>; })}</nav>;
+  const nav = useRef<HTMLElement>(null);
+  // En pantallas angostas la pestaña activa puede quedar fuera de la vista.
+  useEffect(() => { const n = nav.current, a = n?.querySelector<HTMLElement>("[aria-current=page]"); if (n && a) n.scrollLeft = a.offsetLeft - n.offsetLeft - 24; }, [ruta]);
+  return <nav ref={nav} className="pestanas" aria-label="Secciones">{items.map((i) => { const r = base + i.ruta; return <Link key={r} href={r} aria-current={ruta === r ? "page" : undefined}>{i.texto}</Link>; })}</nav>;
 }
 
 /* ---------- Diálogo ---------- */

@@ -27,7 +27,7 @@ export default async function Oportunidad({ params }: { params: Promise<{ id: st
   const puedeNuevo = edita && abierta && !presupuestos.some((p) => p.estado === "borrador" || p.estado === "aprobado");
   const ultimo = lista[0];
   return <><Encabezado migas={[{ ruta: "/comercial/oportunidades", texto: "Oportunidades" }]} titulo={o.nombre} descripcion={<><Link href={`/comercial/clientes/${cliente.id}`}>{cliente.nombre}</Link> · {etiqueta(o.tipo)}{o.esLicitacion && " · Licitación"}</>}>
-      <Estado v={o.estado} />{edita && abierta && <>{siguientes("oportunidad", o.estado).filter((e) => e !== "perdida").map((e) => <BotonAccion key={e} clase="boton" accion={ac.moverOportunidad.bind(null, id, e)}>Pasar a {etiqueta(e).toLowerCase()}</BotonAccion>)}
+      <Estado v={o.estado} />{edita && abierta && <>{siguientes("oportunidad", o.estado).filter((e) => e !== "perdida").map((e) => <BotonAccion key={e} clase="boton" accion={ac.moverOportunidad.bind(null, id, e)}>Mover a «{etiqueta(e)}»</BotonAccion>)}
         <Dialogo boton="Marcar perdida"><Formulario accion={ac.perderOportunidad.bind(null, id)} enviar="Cerrar como perdida" riesgo><Campo nombre="motivoPerdida" etiqueta="Motivo de la pérdida" tipo="textarea" ayuda="Ayuda a entender qué ajustar en las próximas propuestas." /></Formulario></Dialogo>
         <Dialogo boton="Editar"><Formulario accion={ac.editarOportunidad.bind(null, id)} limpiar={false}><CamposOportunidad o={o} gente={gente} /></Formulario></Dialogo></>}
       {edita && o.estado === "perdida" && <BotonAccion clase="boton" accion={ac.moverOportunidad.bind(null, id, "en_estudio")}>Reabrir</BotonAccion>}</Encabezado>

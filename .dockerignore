@@ -1,9 +1,10 @@
 .git
-node_modules
 .next
+node_modules
 dist
-.env
-.env.*
 almacen
 respaldos
 importaciones
+**/.env
+**/.env.*
+despliegue/respaldos

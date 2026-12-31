@@ -15,7 +15,7 @@ export default async function Finanzas({ params }: { params: Promise<{ id: strin
   const [cuotas, cobros, partes, acuerdos, participantes] = await Promise.all([listarCuotas(actor, { proyectoId: id, porPagina: 100 }), listarCobros(actor, { proyectoId: id, porPagina: 100 }), listarLiquidaciones(actor, { proyectoId: id, porPagina: 200 }), acuerdosDe(actor, id), listarParticipantes(actor)]);
   const lineas = [
     ...(r.presupuesto ? [{ id: "p", c: "Presupuestado", n: `Total aprobado, versión ${r.presupuesto.version}`, m: r.presupuesto.moneda, v: r.presupuesto.total }] : []),
-    ...r.cuotas.flatMap((x) => [{ id: `a${x.moneda}`, c: "Pactado en cuotas", n: "Compromiso del cliente", m: x.moneda, v: x.pactado }, { id: `b${x.moneda}`, c: "Cobrado", n: "Recibido y respaldado por cobros", m: x.moneda, v: x.cobrado }, { id: `c${x.moneda}`, c: "Pendiente", n: "Pactado menos cobrado", m: x.moneda, v: x.pendiente }]),
+    ...r.cuotas.flatMap((x) => [{ id: `a${x.moneda}`, c: "Pactado en cuotas", n: "Compromiso del cliente", m: x.moneda, v: x.pactado }, { id: `b${x.moneda}`, c: "Cobrado", n: "Dinero efectivamente recibido", m: x.moneda, v: x.cobrado }, { id: `c${x.moneda}`, c: "Pendiente", n: "Pactado menos cobrado", m: x.moneda, v: x.pendiente }]),
     ...r.reparto.flatMap((x) => [{ id: `d${x.moneda}`, c: "Corresponde a participantes", n: "Neto de los cobros ya distribuidos", m: x.moneda, v: x.corresponde }, { id: `e${x.moneda}`, c: "Liquidado", n: "Pagado efectivamente a participantes", m: x.moneda, v: x.liquidado }]),
     ...r.gastos.map((x) => ({ id: `g${x.moneda}`, c: "Gastos pagados", n: Number(x.pendiente) ? `Además, ${formatear(x.pendiente, x.moneda)} por pagar` : "Gastos asociados al proyecto", m: x.moneda, v: x.pagado })),
   ];

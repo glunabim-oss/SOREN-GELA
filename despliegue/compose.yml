@@ -1,0 +1,79 @@
+name: soren
+x-app: &app
+  image: soren:${VERSION:-local}
+  restart: unless-stopped
+  init: true
+  read_only: true
+  tmpfs: [/tmp]
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  networks: [interna, salida]
+  logging: &logs { driver: json-file, options: { max-size: 10m, max-file: "5" } }
+x-entorno: &entorno
+  DATABASE_URL: postgres://soren:${POSTGRES_PASSWORD:?define POSTGRES_PASSWORD}@postgres:5432/soren
+  URL_GESTION: https://${DOMINIO_GESTION:?define DOMINIO_GESTION}
+  URL_PORTAL: https://${DOMINIO_PORTAL:?define DOMINIO_PORTAL}
+  SUBIDA_MAXIMA_MB: ${SUBIDA_MAXIMA_MB:-50}
+  ALMACEN: s3
+  S3_ENDPOINT: ${S3_ENDPOINT:?define S3_ENDPOINT}
+  S3_REGION: ${S3_REGION:-auto}
+  S3_BUCKET: ${S3_BUCKET:?define S3_BUCKET}
+  S3_ACCESS_KEY_ID: ${S3_ACCESS_KEY_ID:?define S3_ACCESS_KEY_ID}
+  S3_SECRET_ACCESS_KEY: ${S3_SECRET_ACCESS_KEY:?define S3_SECRET_ACCESS_KEY}
+  S3_FORCE_PATH_STYLE: ${S3_FORCE_PATH_STYLE:-true}
+x-web: &web
+  <<: *app
+  depends_on: { migrar: { condition: service_completed_successfully } }
+  healthcheck:
+    # Exige la base. Si solo falla el almacén de archivos, SOREN sigue atendiendo y /api/salud responde 503 para el monitoreo.
+    test: [CMD, node, -e, "fetch('http://127.0.0.1:3000/api/salud').then(r=>r.json()).then(s=>process.exit(s.base?0:1)).catch(()=>process.exit(1))"]
+    interval: 15s
+    timeout: 8s
+    start_period: 20s
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment: { POSTGRES_USER: soren, POSTGRES_PASSWORD: "${POSTGRES_PASSWORD}", POSTGRES_DB: soren }
+    volumes: [datos:/var/lib/postgresql/data]
+    networks: [interna]   # sin puerto publicado: solo la ven los contenedores de SOREN
+    healthcheck: { test: [CMD, pg_isready, -U, soren, -d, soren], interval: 5s, retries: 20 }
+    logging: *logs
+
+  migrar:
+    <<: *app
+    build: { context: .., args: { SUBIDA_MAXIMA_MB: "${SUBIDA_MAXIMA_MB:-50}" } }
+    restart: "no"
+    command: [node, dist/migrar.mjs]
+    environment: *entorno
+    depends_on: { postgres: { condition: service_healthy } }
+
+  gestion:
+    <<: *web
+    environment: { <<: *entorno, SUPERFICIE: gestion }
+
+  portal:
+    <<: *web
+    environment: { <<: *entorno, SUPERFICIE: portal }
+
+  worker:
+    <<: *app
+    command: [node, dist/worker.mjs]
+    environment: *entorno
+    depends_on: { migrar: { condition: service_completed_successfully } }
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports: ["80:80", "443:443"]
+    environment: { DOMINIO_GESTION: "${DOMINIO_GESTION}", DOMINIO_PORTAL: "${DOMINIO_PORTAL}" }
+    volumes: ["./Caddyfile:/etc/caddy/Caddyfile:ro", "caddy:/data"]
+    networks: [salida]
+    depends_on: { gestion: { condition: service_healthy }, portal: { condition: service_healthy } }
+    logging: *logs
+
+networks:
+  interna: { internal: true }
+  salida:
+volumes: { datos: , caddy: }

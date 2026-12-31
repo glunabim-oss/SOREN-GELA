@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { bd, cerrarBd } from "@/datos/conexion";
 import * as t from "@/datos/esquema";
 import { hoy, sumarDias } from "@/dominio/fechas";
-import { adjudicar } from "@/modulos/adjudicacion";
+import { adjudicar, planificarProyecto } from "@/modulos/adjudicacion";
 import * as com from "@/modulos/comercial";
 import { crearPropuesta, indicadores, listarActividad, resolverPropuesta } from "@/modulos/direccion";
 import { abrirVersion, listarDocumentos, subirArchivo } from "@/modulos/documentos";
@@ -271,5 +271,19 @@ CARPETA TRIBUTARIA PERSONA,Raíz,ID-0001 PERSONAL,1,Principal,private,3,u
     await expect(conciliar(x.admin, dos!.id, { accion: "crear", codigo: "ID-002E", nombre: dos!.nombre, clienteId: cl.id, estado: "en_desarrollo" })).rejects.toMatchObject({ codigo: "conflicto" });
     await conciliar(x.admin, dos!.id, { accion: "crear", codigo: "ID-005E", nombre: dos!.nombre, clienteId: cl.id, estado: "en_desarrollo" });
     expect((await ops.listarProyectos(x.admin)).total).toBe(2);
+  });
+});
+
+describe("plantilla aplicada después de crear el proyecto", () => {
+  it("planifica una sola vez aunque se pida en paralelo", async () => {
+    const { admin } = await nuevaOrg();
+    const b = await presupuestoAprobado(admin);
+    const v = await ops.guardarPlantilla(admin, { nombre: "Tardía", contenido: [{ nombre: "Única", tareas: [{ titulo: "Levantar", dias: 3 }] }] });
+    const { proyectoId } = await adjudicar(admin, b.presupuestoId, { nombre: "Sin plan", tipo: "proyecto", inicio: "2026-03-02" });
+    const r = await Promise.allSettled([1, 2, 3].map(() => planificarProyecto(admin, proyectoId, { plantillaVersionId: v.id, inicio: "2026-03-02" })));
+    expect(r.filter((x) => x.status === "fulfilled")).toHaveLength(1);
+    const plan = await ops.planDe(admin, proyectoId);
+    expect(plan.fases).toHaveLength(1);
+    expect(plan.tareas.map((x) => x.vence)).toEqual(["2026-03-05"]);
   });
 });
