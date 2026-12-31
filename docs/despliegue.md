@@ -29,7 +29,7 @@ Los límites suman 2,8 GB. La medición es de una instalación recién creada y 
 
 ## Instalar
 
-Requiere al menos una [versión publicada](versionado.md#activarlo). Clona el repositorio en `/opt/soren` y entra a `despliegue/`. Este guion crea `.env` y genera todas las claves internas sin mostrarlas:
+Requiere al menos una [versión publicada](versionado.md#publicar). Clona el repositorio en `/opt/soren` y entra a `despliegue/`. Este guion crea `.env` y genera todas las claves internas sin mostrarlas:
 
 ```bash
 ./preparar-env.sh
@@ -45,7 +45,7 @@ Completa en `.env` los datos del bucket y vuelve a ejecutarlo para confirmar que
 docker compose run --rm --no-deps migrar node dist/crear-admin.mjs "GELA" correo@gela.cl "Nombre Apellido"
 ```
 
-El último comando muestra una clave inicial que se cambia en el primer ingreso. Comprueba el servicio:
+El último comando muestra una clave inicial que se cambia en el primer ingreso. Después SOREN pide asociar un celular y entrega diez códigos de respaldo: guárdalos fuera del celular. Crea pronto una segunda cuenta que administre, para que alguien pueda restablecer a la otra. Comprueba el servicio:
 
 ```bash
 curl https://gestion.gela.cl/api/salud

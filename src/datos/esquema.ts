@@ -25,6 +25,8 @@ export const organizaciones = pgTable("organizaciones", {
   /** Marca visible en toda la interfaz: los datos no son reales. */
   esDemostracion: boolean().notNull().default(false),
   impuestoPuntos: puntos().notNull().default("19"),
+  /** Todas las personas deben confirmar su ingreso con un código de su celular. */
+  exigeSegundoFactor: boolean().notNull().default(true),
   creadoEn: creado(),
 });
 
@@ -49,9 +51,40 @@ export const sesiones = pgTable("sesiones", {
   tokenHash: text().primaryKey(),
   usuarioId: uuid().notNull().references(() => usuarios.id),
   organizacionId: org(),
+  /** Con un segundo factor activo, una sesión que no lo presentó no vale, sin importar cómo se haya abierto. */
+  conSegundoFactor: boolean().notNull().default(false),
   expiraEn: momento().notNull(),
   creadoEn: creado(),
 }, (t) => [index().on(t.usuarioId)]);
+
+/** Clave correcta, falta el código. Aparte de `sesiones`: nada que lea sesiones puede confundirlo con una. */
+export const ingresosPendientes = pgTable("ingresos_pendientes", {
+  tokenHash: text().primaryKey(),
+  usuarioId: uuid().notNull().references(() => usuarios.id),
+  organizacionId: org(),
+  expiraEn: momento().notNull(),
+  creadoEn: creado(),
+}, (t) => [index().on(t.usuarioId)]);
+
+/** El secreto se guarda cifrado con una clave que no está en la base. `nuevo` espera su primer código y no reemplaza al vigente hasta recibirlo. */
+export const segundosFactores = pgTable("segundos_factores", {
+  usuarioId: uuid().primaryKey().references(() => usuarios.id),
+  secreto: text(),
+  activadoEn: momento(),
+  /** Último intervalo aceptado: un código sirve una sola vez. */
+  ultimoPaso: bigint({ mode: "number" }),
+  nuevo: text(),
+  nuevoEn: momento(),
+}, (t) => [
+  check("segundos_factores_activo", sql`(${t.secreto} is null) = (${t.activadoEn} is null) and (${t.secreto} is null) = (${t.ultimoPaso} is null)`),
+  check("segundos_factores_nuevo", sql`(${t.nuevo} is null) = (${t.nuevoEn} is null)`),
+]);
+export const codigosRespaldo = pgTable("codigos_respaldo", {
+  usuarioId: uuid().notNull().references(() => usuarios.id),
+  huella: text().notNull(),
+  usadoEn: momento(),
+  creadoEn: creado(),
+}, (t) => [primaryKey({ columns: [t.usuarioId, t.huella] })]);
 
 export const intentosAcceso = pgTable("intentos_acceso", {
   id: id(),

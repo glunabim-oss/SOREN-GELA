@@ -4,7 +4,7 @@
 
 Cuentas, claves, sesiones, credenciales de servicio y límite de intentos.
 
-**Tablas que controla:** `organizaciones`, `usuarios`, `membresias`, `sesiones`, `intentos_acceso`, `credenciales_servicio`
+**Tablas que controla:** `organizaciones`, `usuarios`, `membresias`, `sesiones`, `ingresos_pendientes`, `intentos_acceso`, `credenciales_servicio`
 
 **Escrituras acordadas en tablas de otro módulo:**
 
@@ -35,12 +35,12 @@ Cuentas, claves, sesiones, credenciales de servicio y límite de intentos.
 
 ### iniciarSesion
 
-Comprueba correo y clave, y abre una sesión de 12 horas.
+Comprueba correo y clave. Abre una sesión de 12 horas o, si la persona tiene segundo factor, espera su código.
 
 - **Entrada:** Correo y clave.
 - **Actor:** Conocer la clave de una cuenta activa.
 - **Precondiciones:** No se superó el límite por cuenta ni por dirección.
-- **Resultado:** La sesión.
+- **Resultado:** La sesión, o un ingreso pendiente de 10 minutos que solo sirve para escribir el código.
 - **Errores:** `no_autenticado`, `demasiados_intentos`
 - **Repetición:** Cada vez abre otra sesión.
 - **Concurrencia:** No compite con otras operaciones.

@@ -74,6 +74,7 @@ Cada proceso se conecta con el suyo. `soren_migraciones` es dueño de las tablas
 | `clientes` | SELECT, INSERT, UPDATE |  | SELECT (id, nombre) | SELECT |
 | `cobro_aplicaciones` | SELECT, INSERT | SELECT |  | SELECT |
 | `cobros` | SELECT, INSERT, UPDATE (documento_id, anulado_en, anulado_motivo) | SELECT |  | SELECT |
+| `codigos_respaldo` | SELECT, INSERT, UPDATE, DELETE |  |  | SELECT |
 | `columna_opciones` | SELECT, INSERT, UPDATE |  |  | SELECT |
 | `columna_valores` | SELECT, INSERT, UPDATE, DELETE |  |  | SELECT |
 | `columnas_propias` | SELECT, INSERT, UPDATE |  |  | SELECT |
@@ -95,13 +96,14 @@ Cada proceso se conecta con el suyo. `soren_migraciones` es dueño de las tablas
 | `importacion_registros` | SELECT, INSERT, UPDATE |  |  | SELECT |
 | `importaciones` | SELECT, INSERT |  |  | SELECT |
 | `incidentes` | SELECT, UPDATE (resuelto_en) | SELECT, UPDATE (resuelto_en), DELETE |  | SELECT |
+| `ingresos_pendientes` | SELECT, INSERT, DELETE | SELECT (expira_en), DELETE |  | SELECT |
 | `intentos_acceso` | SELECT, INSERT, DELETE | SELECT (creado_en), DELETE | SELECT, INSERT | SELECT |
 | `liquidacion_pagos` | SELECT, INSERT | SELECT |  | SELECT |
 | `liquidacion_partes` | SELECT, INSERT, UPDATE (id) | SELECT |  | SELECT |
 | `liquidaciones` | SELECT, INSERT | SELECT |  | SELECT |
 | `membresias` | SELECT, INSERT, UPDATE |  |  | SELECT |
 | `oportunidades` | SELECT, INSERT, UPDATE | SELECT |  | SELECT |
-| `organizaciones` | SELECT | SELECT | SELECT (id, nombre, es_demostracion) | SELECT |
+| `organizaciones` | SELECT, UPDATE (exige_segundo_factor) | SELECT | SELECT (id, nombre, es_demostracion) | SELECT |
 | `participantes` | SELECT, INSERT, UPDATE |  |  | SELECT |
 | `plantilla_versiones` | SELECT, INSERT |  |  | SELECT |
 | `plantillas` | SELECT, INSERT, UPDATE |  |  | SELECT |
@@ -120,7 +122,8 @@ Cada proceso se conecta con el suyo. `soren_migraciones` es dueño de las tablas
 | `referencias_externas` | SELECT, INSERT |  |  | SELECT |
 | `respaldos` | SELECT | SELECT |  | SELECT, INSERT |
 | `seguimientos` | SELECT, INSERT |  |  | SELECT |
-| `sesiones` | SELECT, INSERT, DELETE | SELECT (expira_en), DELETE |  | SELECT |
+| `segundos_factores` | SELECT, INSERT, UPDATE, DELETE |  |  | SELECT |
+| `sesiones` | SELECT, INSERT, DELETE, UPDATE (con_segundo_factor) | SELECT (expira_en), DELETE |  | SELECT |
 | `tarea_dependencias` | SELECT, INSERT, DELETE |  |  | SELECT |
 | `tareas` | SELECT, INSERT, UPDATE | SELECT |  | SELECT |
 | `trabajo_intentos` | SELECT | SELECT, INSERT, UPDATE, DELETE |  | SELECT |

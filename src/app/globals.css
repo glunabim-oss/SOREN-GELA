@@ -81,7 +81,11 @@ dialog > div { padding: var(--e5); }
 .avisos { position: fixed; right: var(--e4); bottom: var(--e4); z-index: 60; display: grid; gap: var(--e2); max-width: min(420px, calc(100vw - 32px)); }
 .avisos > div { background: var(--superficie); border: 1px solid var(--linea-fuerte); border-radius: var(--radio); padding: var(--e3) var(--e4); box-shadow: var(--sombra-hoja); }
 .avisos > .mal { border-color: var(--peligro); }
-.secreto { display: grid; gap: var(--e2); background: var(--hundido); padding: var(--e3); border-radius: var(--radio); border: 1px solid var(--linea-fuerte); } .secreto code { overflow-wrap: anywhere; user-select: all; }
+.secreto { display: grid; gap: var(--e2); background: var(--hundido); padding: var(--e3); border-radius: var(--radio); border: 1px solid var(--linea-fuerte); } .secreto code { overflow-wrap: anywhere; user-select: all; white-space: pre-line; }
+/* Lo que se muestra una sola vez no compite con el resto de la hoja. */
+.acceso .hoja:has(.revelado) > :not(.revelado, :has(.revelado)) { display: none; }
+.acceso .pasos { list-style: decimal; padding-left: 1.4em; display: grid; gap: var(--e2); }
+.qr { justify-self: center; width: min(220px, 100%); padding: var(--e3); background: var(--superficie); border: 1px solid var(--linea); border-radius: var(--radio); } .qr path { fill: var(--marino); }
 
 /* ---------- Datos ---------- */
 .tabla-marco { border: 1px solid var(--linea); border-radius: var(--radio-g); background: var(--superficie); box-shadow: var(--sombra); overflow-x: auto; }

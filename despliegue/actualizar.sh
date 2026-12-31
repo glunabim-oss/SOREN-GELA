@@ -119,6 +119,8 @@ principal() {
   git checkout --quiet --detach "$revision"
   # Desde aquí no se interrumpe: cerrar la sesión SSH o detener el servicio no deja una migración sin supervisión.
   trap '' HUP INT TERM
+  # La versión nueva puede necesitar una clave interna que antes no existía.
+  ./preparar-env.sh "$ENV" > /dev/null || volver "No se pudo completar la configuración"
   en_curso migrando "${pendientes:-Sin migraciones nuevas}"
   export SOREN_IMAGEN="$imagen"
   docker compose run --rm -T --quiet-pull migrar > "$ESTADO/migracion.log" 2>&1 < /dev/null || { tail -5 "$ESTADO/migracion.log" >&2; volver "La migración no se aplicó"; }

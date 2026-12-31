@@ -1,6 +1,6 @@
 {
   "name": "soren",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "description": "SOREN · Intelligent Workspace. Sistema de gestión empresarial de GELA.",
   "engines": {
@@ -17,6 +17,7 @@
     "db:migrar": "tsx src/comandos/migrar.ts",
     "db:demo": "tsx src/comandos/demo.ts",
     "admin:crear": "tsx src/comandos/crear-admin.ts",
+    "factor:restablecer": "tsx src/comandos/restablecer-factor.ts",
     "importar": "tsx src/comandos/importar.ts",
     "worker": "tsx src/trabajos/worker.ts",
     "lint": "eslint .",
@@ -33,6 +34,7 @@
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "server-only": "^0.0.1",
+    "uqr": "^0.1.3",
     "zod": "^4.6.7"
   },
   "devDependencies": {

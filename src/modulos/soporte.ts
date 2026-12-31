@@ -200,7 +200,7 @@ export const generarPaquete = operacion("soporte.generarPaquete", async (a: Acto
   const paquete = {
     aviso: "Diagnóstico técnico de SOREN. No contiene secretos, nombres de clientes, importes ni documentos.", generadoEn: new Date().toISOString(), instalacion, artefacto, esquema: p.estado.esquema, despliegues: p.despliegues.map(({ id, ...x }) => ({ codigo: id.slice(0, 8), ...x })), entorno: { node: process.version, plataforma: process.platform },
     // Solo si está definida: nunca su valor.
-    configuracion: Object.fromEntries(["DATABASE_URL", "S3_BUCKET", "S3_ACCESS_KEY_ID", "AVISOS_WEBHOOK", "SOPORTE_TOKEN"].map((v) => [`define ${v.toLowerCase().replaceAll("_", " ")}`, definida(v)])),
+    configuracion: Object.fromEntries(["DATABASE_URL", "S3_BUCKET", "S3_ACCESS_KEY_ID", "AVISOS_WEBHOOK", "SOPORTE_TOKEN", "CLAVE_SEGUNDO_FACTOR"].map((v) => [`define ${v.toLowerCase().replaceAll("_", " ")}`, definida(v)])),
     dependencias: { base: true, almacen: p.almacen }, base: { mb: p.estado.baseMb, tablas: migraciones[0]!.n },
     procesos: p.estado.procesos.map(({ id: _, ...x }) => x), cola: p.estado.cola, respaldo: p.estado.respaldo,
     condiciones: p.actuales.map((x) => ({ condicion: x.clave, detalle: x.detalle })), alertas: p.alertas.map(({ id: _, clave, ...x }) => ({ condicion: clave, ...x })),

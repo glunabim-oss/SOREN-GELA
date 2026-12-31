@@ -4,16 +4,18 @@ import { notFound, redirect } from "next/navigation";
 import { cache } from "react";
 import { ErrorNegocio } from "@/dominio/errores";
 import type { Permiso } from "@/dominio/permisos";
-import { HORAS_SESION, leerSesion, type Sesion } from "@/modulos/identidad";
+import { HORAS_SESION, leerSesion, MINUTOS_INGRESO, type Sesion } from "@/modulos/identidad";
 import { leerVisitante } from "@/modulos/portal";
 
 const seguro = () => (process.env.URL_GESTION ?? "").startsWith("https://");
 // El prefijo __Host- obliga a HTTPS y a un único host: la cookie interna nunca llega al portal, ni al revés.
-export const nombreCookie = (tipo: "gestion" | "portal") => `${seguro() ? "__Host-" : ""}soren_${tipo}`;
-export async function guardarCookie(tipo: "gestion" | "portal", token: string) {
-  (await cookies()).set(nombreCookie(tipo), token, { httpOnly: true, secure: seguro(), sameSite: "lax", path: "/", maxAge: HORAS_SESION * 3600 });
+/** `ingreso`: entre la clave y el código. No es una sesión. */
+type Cookie = "gestion" | "portal" | "ingreso";
+export const nombreCookie = (tipo: Cookie) => `${seguro() ? "__Host-" : ""}soren_${tipo}`;
+export async function guardarCookie(tipo: Cookie, token: string) {
+  (await cookies()).set(nombreCookie(tipo), token, { httpOnly: true, secure: seguro(), sameSite: "lax", path: "/", maxAge: tipo === "ingreso" ? MINUTOS_INGRESO * 60 : HORAS_SESION * 3600 });
 }
-export async function tomarCookie(tipo: "gestion" | "portal", borrar = false) {
+export async function tomarCookie(tipo: Cookie, borrar = false) {
   const c = await cookies();
   const v = c.get(nombreCookie(tipo))?.value;
   if (borrar) c.set(nombreCookie(tipo), "", { httpOnly: true, secure: seguro(), sameSite: "lax", path: "/", maxAge: 0 });
@@ -29,7 +31,7 @@ export const sesionActual = cache(async (): Promise<Sesion | null> => {
 export async function exigirSesion(permiso?: Permiso): Promise<Sesion> {
   const s = await sesionActual();
   if (!s) redirect("/ingresar");
-  if (s.debeCambiarClave) redirect("/clave");
+  if (s.pendiente) redirect(s.pendiente === "clave" ? "/clave" : "/segundo-factor");
   if (permiso && !s.actor.permisos.has(permiso)) redirect("/sin-acceso");
   return s;
 }

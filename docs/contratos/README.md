@@ -21,6 +21,7 @@ Todo caso de uso que cambia datos o entrega un archivo pasa por `operacion()`, q
 | [incidentes](incidentes.md) | Registro de fallos técnicos y latido de los procesos. | Ninguno | 0 |
 | [migracion](migracion.md) | Carga de registros de Monday a revisión y su conciliación. Nunca escribe en Monday. | `nucleo`, `adjudicacion` | 2 |
 | [nucleo](nucleo.md) | Actor, autorización, validación, auditoría y paginación. No contiene reglas de un área. | Ninguno | 0 |
+| [segundofactor](segundofactor.md) | Segundo factor: código temporal del celular, códigos de respaldo y exigencia por organización. | `nucleo`, `identidad` | 7 |
 | [soporte](soporte.md) | Estado de la plataforma, supervisión, alertas técnicas y paquete de diagnóstico. | `nucleo`, `consistencia` | 2 |
 | [tableros](tableros.md) | Traduce la edición de una celda al caso de uso que corresponde. No tiene reglas ni escribe datos. | `nucleo`, `columnas`, `comercial`, `finanzas`, `operaciones` | 0 |
 | [trabajos](trabajos.md) | Cola de trabajos en segundo plano y alertas de negocio. | `nucleo`, `identidad`, `incidentes`, `soporte` | 2 |

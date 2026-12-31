@@ -1,5 +1,13 @@
 [
   {
+    "version": "0.3.0",
+    "tipo": "menor",
+    "novedades": [
+      "SOREN pide un código del celular además de la clave. Se activa en el primer ingreso y toma un par de minutos.",
+      "Quien administra puede restablecer el segundo factor de una persona que perdió su celular, desde Configuración."
+    ]
+  },
+  {
     "version": "0.2.0",
     "tipo": "menor",
     "novedades": [

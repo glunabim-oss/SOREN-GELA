@@ -24,7 +24,7 @@ if (process.env.NODE_ENV === "production") { console.error("Los datos de demostr
 if ((await bd().select().from(t.organizaciones)).length) { console.error("La base ya tiene datos. Usa una base vacía."); process.exit(1); }
 const CLAVE = "demostracion-soren";
 const claveHash = await cifrarClave(CLAVE);
-const [o] = await bd().insert(t.organizaciones).values({ nombre: "GELA (demostración)", esDemostracion: true }).returning();
+const [o] = await bd().insert(t.organizaciones).values({ nombre: "GELA (demostración)", esDemostracion: true, exigeSegundoFactor: false }).returning();
 await bd().insert(t.correlativos).values([{ organizacionId: o!.id, serie: "proyecto", ultimo: 900 }, { organizacionId: o!.id, serie: "ejecucion", ultimo: 90 }, { organizacionId: o!.id, serie: "mantencion", ultimo: 90 }]);
 const persona = async (rol: Rol, nombre: string): Promise<Actor> => {
   const [u] = await bd().insert(t.usuarios).values({ correo: `${rol}@demo.test`, nombre, claveHash }).returning();
