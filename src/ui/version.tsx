@@ -32,8 +32,8 @@ export function VigilarVersion({ children, ...actual }: Instalada & { children: 
   }, [revision]);
   return <CtxInstalada value={{ version, revision, usuario }}>
     <div role="status" aria-live="polite">
-      {nueva && !oculta && <div className="franja"><span>{nueva === version ? "SOREN se actualizó." : `SOREN se actualizó a la versión ${nueva}.`} Termina lo que estás haciendo y recarga cuando te acomode: los formularios sin guardar se conservan.</span><button type="button" className="boton chico" onClick={() => location.reload()}>Recargar ahora</button><button type="button" className="boton texto" onClick={() => setOculta(true)}>Más tarde</button></div>}
-      {!nueva && guardados > 0 && <div className="franja"><span>{guardados === 1 ? "Conservamos un formulario que" : `Conservamos ${guardados} formularios que`} no alcanzaste a guardar antes de la actualización. Vuelve a abrirlo y aparecerá lo que escribiste.</span><button type="button" className="boton texto" onClick={() => setGuardados(0)}>Entendido</button></div>}
+      {nueva && !oculta && <div className="cinta"><span>{nueva === version ? "SOREN se actualizó." : `SOREN se actualizó a la versión ${nueva}.`} Termina lo que estás haciendo y recarga cuando te acomode: los formularios sin guardar se conservan.</span><button type="button" className="boton chico" onClick={() => location.reload()}>Recargar ahora</button><button type="button" className="boton texto" onClick={() => setOculta(true)}>Más tarde</button></div>}
+      {!nueva && guardados > 0 && <div className="cinta"><span>{guardados === 1 ? "Conservamos un formulario que" : `Conservamos ${guardados} formularios que`} no alcanzaste a guardar antes de la actualización. Vuelve a abrirlo y aparecerá lo que escribiste.</span><button type="button" className="boton texto" onClick={() => setGuardados(0)}>Entendido</button></div>}
     </div>
     {children}
   </CtxInstalada>;

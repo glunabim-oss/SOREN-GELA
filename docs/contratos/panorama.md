@@ -2,7 +2,7 @@
 
 > Generado desde el código con `npm run docs:generar`. No se edita a mano; el control de auditoría detecta si se desvía.
 
-Resume las cuatro áreas para el edificio de la entrada. Solo lee.
+Resume las cuatro áreas para el edificio de la entrada y para la vista propia de cada una. Solo lee.
 
 **Tablas que controla:** Ninguno
 

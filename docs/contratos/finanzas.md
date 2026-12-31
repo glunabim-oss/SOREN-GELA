@@ -23,6 +23,7 @@ Dinero pactado, recibido, repartido y gastado. Ninguna otra parte de SOREN calcu
 
 | Operación | Permisos | Errores | Eventos de auditoría | Al repetir |
 |---|---|---|---|---|
+| [crearCuota](#crearcuota) | `finanzas.editar` | `sin_permiso`, `validacion`, `no_encontrado`, `regla_negocio`, `numero_invalido`, `decimales_invalidos` | `cuota.crear` | Repetirla crea otro registro. La API lo evita con Idempotency-Key; la interfaz desactiva el botón mientras envía. |
 | [reprogramarCuota](#reprogramarcuota) | `finanzas.editar`, `finanzas.leer` | `sin_permiso`, `validacion`, `no_encontrado`, `regla_negocio` | `cuota.reprogramar` | Repetirla deja el mismo valor y agrega un evento de auditoría. |
 | [registrarCobro](#registrarcobro) | `finanzas.editar`, `finanzas.leer` | `sin_permiso`, `validacion`, `no_encontrado`, `regla_negocio`, `conflicto`, `conversion_no_disponible`, `numero_invalido`, `decimales_invalidos` | `cobro.registrar` | La segunda con el mismo cliente, origen y referencia da conflicto. |
 | [vincularRespaldo](#vincularrespaldo) | `finanzas.editar` | `sin_permiso`, `validacion`, `no_encontrado` | `cobro.respaldar` | Repetirla deja el mismo valor y agrega un evento de auditoría. |
@@ -34,6 +35,20 @@ Dinero pactado, recibido, repartido y gastado. Ninguna otra parte de SOREN calcu
 | [crearGasto](#creargasto) | `finanzas.editar`, `finanzas.leer` | `sin_permiso`, `validacion`, `no_encontrado`, `numero_invalido`, `decimales_invalidos` | `gasto.crear` | Repetirla crea otro registro. La API lo evita con Idempotency-Key; la interfaz desactiva el botón mientras envía. |
 | [actualizarGasto](#actualizargasto) | `finanzas.editar` | `sin_permiso`, `validacion`, `no_encontrado`, `regla_negocio` | `gasto.actualizar` | Repetirla deja el mismo valor y agrega un evento de auditoría. |
 | [cambiarEstadoGasto](#cambiarestadogasto) | `finanzas.editar` | `sin_permiso`, `validacion`, `no_encontrado`, `transicion_invalida` | `gasto.estado` | La segunda vez da transicion_invalida. |
+
+### crearCuota
+
+Agrega una cuota pactada fuera de un presupuesto.
+
+- **Entrada:** Proyecto, descripción, moneda, neto, impuesto y fecha prevista.
+- **Actor:** `finanzas.editar`. Además, poder ver el proyecto.
+- **Precondiciones:** El proyecto no está cancelado.
+- **Resultado:** La cuota y su número.
+- **Errores:** `sin_permiso`, `validacion`, `no_encontrado`, `regla_negocio`, `numero_invalido`, `decimales_invalidos`
+- **Efectos secundarios:** Es lo pactado: no entra en caja.
+- **Repetición:** Repetirla crea otro registro. La API lo evita con Idempotency-Key; la interfaz desactiva el botón mientras envía.
+- **Concurrencia:** Bloquea el proyecto: dos cuotas simultáneas reciben números distintos.
+- **Auditoría:** `cuota.crear`
 
 ### reprogramarCuota
 

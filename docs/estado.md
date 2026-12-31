@@ -34,15 +34,15 @@
 
 ## Áreas
 
-La entrada es un **edificio** con un piso por departamento, Comercial es un **río** de oportunidades y Operaciones es una **obra** con los proyectos en construcción (VERIFICADAS). Finanzas y Dirección todavía abren su panel anterior. Los datos se trabajan también en **tableros**: grupos con color, celdas editables, subelementos, sumas, filtros, acciones en lote, columnas propias, vistas guardadas personales y del equipo, exportación a CSV, Kanban y calendario. Las columnas propias no están en la API para LIV ni en la búsqueda general. El detalle, la conversación y el historial se abren a la derecha.
+La entrada es un **edificio** con un piso por departamento, y cada área tiene su vista propia: el río de Comercial, la obra de Operaciones, los cobros y el reparto de Finanzas y el recorrido del dinero de Dirección (VERIFICADAS). Los paneles anteriores siguen en «Indicadores». **Crear** reúne los doce ingresos de información. Los datos se trabajan también en **tableros**: grupos con color, celdas editables, subelementos, sumas, filtros, acciones en lote, columnas propias, vistas guardadas personales y del equipo, exportación a CSV, Kanban y calendario. Las columnas propias no están en la API para LIV ni en la búsqueda general. El detalle, la conversación y el historial se abren a la derecha.
 
 | Área | Estado | Incluye |
 |---|---|---|
 | Comercial | VERIFICADA | Clientes y contactos; oportunidades y licitaciones; seguimientos; presupuestos con versiones, impuestos, vigencia y cuotas; aprobación con documento; pérdida con motivo; río para avanzar oportunidades arrastrando; panel |
 | Adjudicación | VERIFICADA | Crea proyecto y cuotas previstas en una sola transacción; repetirla no duplica nada |
-| Operaciones | VERIFICADA | Obra con avance de fase, término y responsable; Master; un tablero por proyecto; plantillas con versión; fases, tareas, subtareas y dependencias; hitos; entregables con revisiones; equipo; calendario |
-| Finanzas | VERIFICADA | Cuotas; cobros parciales y anulación; cuotas en UF cobradas en pesos; acuerdos con vigencia; liquidaciones y pagos; gastos y rendiciones; flujo de caja derivado |
-| Dirección | VERIFICADA | Indicadores con definición y enlace a sus registros; alertas; tareas generales; aprobaciones; actividad; supervisión de automatizaciones y de LIV |
+| Operaciones | VERIFICADA | Obra con avance de fase, término y responsable; ingreso directo de un proyecto en marcha; Master; un tablero por proyecto; plantillas con versión; fases, tareas, subtareas y dependencias; hitos; entregables con revisiones; equipo; calendario |
+| Finanzas | VERIFICADA | Cobros y reparto a la vista; cuotas del presupuesto o agregadas; cobros parciales y anulación; cuotas en UF cobradas en pesos; acuerdos con vigencia; liquidaciones y pagos; gastos y rendiciones; flujo de caja derivado |
+| Dirección | VERIFICADA | Recorrido del dinero; registro de ID; liquidaciones por proyecto; indicadores con definición y enlace a sus registros; alertas; tareas generales; aprobaciones; actividad; supervisión de automatizaciones y de LIV |
 | Documentos | VERIFICADA | Versiones, enlaces, disco o S3, descarga autorizada |
 | Portal | VERIFICADA | Publicación explícita, accesos revocables con vencimiento, documentos autorizados |
 | Importación desde Monday | VERIFICADA con archivos sintéticos y el inventario entregado | Falta exportar y conciliar los registros |
@@ -71,8 +71,7 @@ La entrada es un **edificio** con un piso por departamento, Comercial es un **r�
 
 ## Funciones pendientes
 
-- **Diseño por departamento:** la escena propia de Finanzas y de Dirección.
-- **De Monday:** estados de pago, liquidaciones de todos los proyectos en un tablero y avisos a personas.
+- **De Monday:** estados de pago y avisos a personas.
 - **Tableros:** elegir una vista inicial, reordenar filas arrastrando, ensanchar columnas, mezclar el orden de las propias con las de SOREN, fórmulas, menciones y avisos de comentarios. Cada tablero carga hasta 500 filas y avisa si hay más.
 - Estado de pago para clientes, facturación electrónica y presupuesto en PDF.
 - Consulta automática del valor de la UF; conversión entre dólares y pesos; repetir gastos fijos.

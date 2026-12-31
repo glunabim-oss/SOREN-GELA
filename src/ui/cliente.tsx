@@ -35,7 +35,8 @@ export function Pestanas({ base, items }: { base: string; items: { ruta: string;
 }
 
 /* ---------- Diálogo ---------- */
-const CtxDialogo = createContext<(() => void) | null>(null);
+/** Cierra el diálogo que contiene al formulario. Si la acción lleva a otra pantalla, recibe su dirección. */
+export const CtxDialogo = createContext<((ir?: string) => void) | null>(null);
 export function Dialogo({ boton, titulo, clase = "boton", children }: { boton: string; titulo?: string; clase?: string; children: ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null);
   const id = useId();
@@ -110,12 +111,12 @@ export function Formulario({ accion, enviar = "Guardar", clase, riesgo, children
       if (x.mensaje) avisar(x.mensaje);
       if (x.revelar) return;
       if (limpiar) ref.current?.reset();
-      cerrar?.();
+      cerrar?.(x.ir);
       if (x.ir) router.push(x.ir);
     });
   };
   const sueltos = r && !r.ok ? Object.entries(errores).filter(([k]) => !ref.current?.elements.namedItem(k)) : [];
-  if (r?.ok && r.revelar) return <Revelado {...r.revelar} alCerrar={() => { const { ir } = r; setR(null); cerrar?.(); if (ir) router.push(ir); }} />;
+  if (r?.ok && r.revelar) return <Revelado {...r.revelar} alCerrar={() => { const { ir } = r; setR(null); cerrar?.(ir); if (ir) router.push(ir); }} />;
   return <form ref={ref} className={clase ?? "formulario"} method="post" onSubmit={alEnviar} onInput={conservar} onClick={conservar} noValidate key={vez}><CtxErrores value={errores}><CtxBorrador value={recuperado}>
     {recuperado && <div className="recuperado" role="status">Recuperamos lo que habías escrito antes de la actualización. Revísalo antes de enviar.<button type="button" className="boton texto" onClick={() => { olvidar(clave.current); setRecuperado(null); setVez(vez + 1); }}>Descartar</button></div>}
     {children}
