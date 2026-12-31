@@ -1,4 +1,5 @@
 "use server";
+import { ErrorValidacion } from "@/dominio/errores";
 import { subirArchivo } from "@/modulos/documentos";
 import * as z from "@/modulos/finanzas";
 import { informarFallo } from "@/modulos/incidentes";
@@ -6,6 +7,10 @@ import { exigir } from "@/modulos/nucleo";
 import { archivoDe } from "../archivo";
 import { campos, ejecutar, lista, numero, puntosDe, texto } from "../ejecutar";
 
+/** El formulario de «Crear» elige la cuota dentro del propio formulario. */
+export const registrarPago = async (f: FormData) => { const cuota = texto(f, "cuotaId"); return cuota ? registrarCobro(cuota, texto(f, "$proyecto") ?? "", f) : ejecutar(async () => { throw new ErrorValidacion({ cuotaId: "Elige la cuota que se pagó." }); }); };
+export const crearCuota = async (f: FormData) => ejecutar(async (a) => { const q = await z.crearCuota(a, { ...campos(f), neto: numero(f, "neto"), impuestoPuntos: numero(f, "impuestoPuntos") }); return { mensaje: `Cuota ${q.numero} agregada. Queda por cobrar.` }; });
+export const pagarParteDe = async (f: FormData) => { const id = texto(f, "$parte"); return id ? pagarParte(id, f) : ejecutar(async () => { throw new ErrorValidacion({ $parte: "Elige a quién se pagó." }); }); };
 export const registrarCobro = async (cuotaId: string, proyectoId: string, f: FormData) => ejecutar(async (a) => {
   exigir(a, "finanzas.editar");
   const uf = f.has("uf.valor") ? { valor: numero(f, "uf.valor"), fecha: texto(f, "uf.fecha"), fuente: texto(f, "uf.fuente") } : null;

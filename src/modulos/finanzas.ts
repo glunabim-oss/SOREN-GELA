@@ -3,7 +3,7 @@ import { z } from "zod";
 import { operacion } from "@/contratos/operacion";
 import { bd, enTransaccion, restriccionViolada } from "@/datos/conexion";
 import * as t from "@/datos/esquema";
-import { estadoCuota, type EstadoCuota } from "@/dominio/cuotas";
+import { calcularPresupuesto, estadoCuota, type EstadoCuota } from "@/dominio/cuotas";
 import { aTexto, aUnidades, clpAUf, formatear, importe, netoDeParcial, repartirAcumulado, sumaCien, ufAClp, type Moneda } from "@/dominio/dinero";
 import { ErrorConflicto, ErrorNegocio, ErrorNoEncontrado, ErrorValidacion } from "@/dominio/errores";
 import { claves, etiqueta, exigirTransicion, GASTO } from "@/dominio/estados";
@@ -49,6 +49,22 @@ export const reprogramarCuota = operacion("finanzas.reprogramarCuota", async (a:
     if (q.estado === "cobrada" || q.estado === "anulada") throw new ErrorNegocio(`La cuota está ${etiqueta(q.estado).toLowerCase()}: no se reprograma.`);
     await bd().update(t.cuotas).set({ fechaPrevista: d.fechaPrevista }).where(eq(t.cuotas.id, id));
     await auditar(a, { accion: "cuota.reprogramar", entidad: "cuota", entidadId: id, proyectoId: q.proyecto_id, resumen: `Reprogramó la cuota ${q.numero} de ${q.codigo}`, cambios: { fechaPrevista: { antes: q.fecha_prevista, despues: d.fechaPrevista }, motivo: d.motivo } });
+  });
+});
+
+/** Una cuota pactada fuera de un presupuesto: un proyecto ingresado directamente o un adicional. Es una previsión, no dinero recibido. */
+export const crearCuota = operacion("finanzas.crearCuota", async (a: Actor, entrada: unknown) => {
+  exigir(a, "finanzas.editar");
+  const d = validar(z.object({ proyectoId: zId, descripcion: zTexto(200), moneda: zMoneda, neto: zImporte, impuestoPuntos: zPuntos, fechaPrevista: zFechaOpcional }), entrada);
+  await exigirProyecto(a, d.proyectoId);
+  return enTransaccion(async () => {
+    const [p] = await bd().select({ codigo: t.proyectos.codigo, estado: t.proyectos.estado }).from(t.proyectos).where(eq(t.proyectos.id, d.proyectoId)).for("update");
+    if (p!.estado === "cancelado") throw new ErrorNegocio("El proyecto está cancelado: no admite cuotas nuevas.");
+    const v = calcularPresupuesto(d.neto, d.impuestoPuntos, d.moneda);
+    const [u] = await filas<{ n: number }>(sql`select coalesce(max(numero), 0)::int as n from cuotas where proyecto_id = ${d.proyectoId}`);
+    const [q] = await bd().insert(t.cuotas).values({ organizacionId: a.organizacionId, proyectoId: d.proyectoId, numero: u!.n + 1, descripcion: d.descripcion, moneda: d.moneda, netoPactado: v.neto, impuestoPactado: v.impuesto, totalPactado: v.total, fechaPrevista: d.fechaPrevista }).returning();
+    await auditar(a, { accion: "cuota.crear", entidad: "cuota", entidadId: q!.id, proyectoId: d.proyectoId, resumen: `Agregó la cuota ${q!.numero} a ${p!.codigo} por ${formatear(v.total, d.moneda)}` });
+    return { id: q!.id, numero: q!.numero };
   });
 });
 
@@ -227,11 +243,11 @@ export const pagarParticipante = operacion("finanzas.pagarParticipante", async (
     await auditar(a, { accion: "liquidacion.pagar", entidad: "liquidacion", entidadId: parteId, proyectoId: x.proyecto_id, resumen: `Liquidó ${formatear(monto, x.moneda)} a ${x.participante}`, cambios: { fecha: d.fecha, referencia: d.referencia } });
   }).catch((e) => { if (restriccionViolada(e) === "liquidacion_pagos_referencia") throw new ErrorConflicto("Esa referencia ya fue registrada para este participante.", { referencia: "Ya registrada." }); throw e; });
 });
-export interface FilaParte { id: string; liquidacion_id: string; participante: string; porcentaje: string; corresponde: string; liquidado: string; moneda: Moneda; base_neta: string; proyecto_id: string; codigo: string; cuota: number; fecha_cobro: string; acuerdo: number }
+export interface FilaParte { id: string; liquidacion_id: string; participante_id: string; participante: string; pendiente: string; porcentaje: string; corresponde: string; liquidado: string; moneda: Moneda; base_neta: string; proyecto_id: string; codigo: string; cuota: number; fecha_cobro: string; acuerdo: number }
 export async function listarLiquidaciones(a: Actor, f: { proyectoId?: string; participanteId?: string; pendientes?: boolean; pagina?: number; porPagina?: number } = {}) {
   exigir(a, "finanzas.leer");
   return paginar<FilaParte>(sql`
-    select * , count(*) over() as total_filas from (select pa.id, l.id as liquidacion_id, p.nombre as participante, pa.porcentaje, pa.monto_correspondiente as corresponde, coalesce((select sum(monto) from liquidacion_pagos where parte_id = pa.id), 0)::numeric(18,4) as liquidado,
+    select *, (x.corresponde - x.liquidado)::numeric(18,4) as pendiente, count(*) over() as total_filas from (select pa.id, l.id as liquidacion_id, p.id as participante_id, p.nombre as participante, pa.porcentaje, pa.monto_correspondiente as corresponde, coalesce((select sum(monto) from liquidacion_pagos where parte_id = pa.id), 0)::numeric(18,4) as liquidado,
       l.moneda, l.base_neta, pr.id as proyecto_id, pr.codigo, q.numero as cuota, c.fecha::text as fecha_cobro, ac.version as acuerdo
     from liquidacion_partes pa join liquidaciones l on l.id = pa.liquidacion_id join participantes p on p.id = pa.participante_id join proyectos pr on pr.id = l.proyecto_id join cobro_aplicaciones ap on ap.id = l.aplicacion_id join cuotas q on q.id = ap.cuota_id join cobros c on c.id = ap.cobro_id join acuerdos ac on ac.id = l.acuerdo_id
     where l.organizacion_id = ${a.organizacionId} and ${f.proyectoId ? sql`pr.id = ${f.proyectoId}` : sql`true`} and ${f.participanteId ? sql`p.id = ${f.participanteId}` : sql`true`}) x

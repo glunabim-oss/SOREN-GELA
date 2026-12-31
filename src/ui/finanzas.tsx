@@ -15,7 +15,7 @@ export function AccionesCuota({ actor, q }: { actor: Actor; q: FilaCuota }) {
 }
 export function TablaCuotas({ actor, filas, conProyecto }: { actor: Actor; filas: FilaCuota[]; conProyecto?: boolean }) {
   const edita = puede(actor, "finanzas.editar");
-  return <Tabla filas={filas} vacio={<Vacio titulo="No hay cuotas que mostrar">Las cuotas se crean al adjudicar un presupuesto.</Vacio>} columnas={[
+  return <Tabla filas={filas} vacio={<Vacio titulo="No hay cuotas que mostrar">Nacen al ganar una oportunidad. También puedes agregarlas con «Crear».</Vacio>} columnas={[
     { t: "Cuota", v: (q) => <>{conProyecto ? <Link className="titulo" href={`/proyectos/${q.proyecto_id}/finanzas`}>{q.codigo} · cuota {q.numero}</Link> : <span className="fuerte">{q.numero}. {q.descripcion}</span>}<div className="minimo">{conProyecto ? `${q.cliente} · ${q.descripcion}` : q.porcentaje && formatearPuntos(q.porcentaje)}</div></> },
     { t: "Fecha prevista", v: (q) => <Fecha v={q.fecha_prevista} /> }, { t: "Pactado", num: true, v: (q) => formatear(q.total_pactado, q.moneda) }, { t: "Cobrado", num: true, v: (q) => formatear(q.cobrado, q.moneda) }, { t: "Pendiente", num: true, v: (q) => <span className="fuerte">{formatear(q.pendiente, q.moneda)}</span> }, { t: "Situación", v: (q) => <Estado v={q.estado} /> },
     ...(edita ? [{ t: "Acciones", v: (q: FilaCuota) => <AccionesCuota actor={actor} q={q} /> }] : [])]} />;

@@ -1,15 +1,20 @@
 "use server";
 import { ErrorValidacion } from "@/dominio/errores";
-import { planificarProyecto } from "@/modulos/adjudicacion";
+import * as adj from "@/modulos/adjudicacion";
 import * as d from "@/modulos/documentos";
 import * as o from "@/modulos/operaciones";
 import * as p from "@/modulos/portal";
 import { archivoDe } from "../archivo";
 import { campos, ejecutar, texto, varios } from "../ejecutar";
 
+export const crearProyecto = async (f: FormData) => ejecutar(async (a) => { const r = await adj.crearProyecto(a, campos(f)); return { mensaje: `Proyecto ${r.codigo} ingresado.`, ir: `/operaciones?proyecto=${r.proyectoId}&nace=1` }; });
+/** Los formularios de «Crear» eligen el proyecto dentro del propio formulario. */
+const proyectoDe = (f: FormData) => { const x = texto(f, "proyectoId"); if (!x) throw new ErrorValidacion({ proyectoId: "Elige un proyecto." }); return x; };
+export const crearTareaDe = async (f: FormData) => ejecutar(async (a) => { await o.crearTarea(a, { ...campos(f), proyectoId: proyectoDe(f), requiere: varios(f, "requiere") }); return "Tarea creada en el plan del proyecto."; });
+export const crearEntregableDe = async (f: FormData) => ejecutar(async (a) => { await o.crearEntregable(a, proyectoDe(f), campos(f)); return "Entregable agregado al proyecto."; });
 export const editarProyecto = async (id: string, f: FormData) => ejecutar(async (a) => { await o.actualizarProyecto(a, id, campos(f)); return "Proyecto actualizado."; });
 export const cambiarEstadoProyecto = async (id: string, f: FormData) => ejecutar(async (a) => { await o.cambiarEstadoProyecto(a, id, campos(f)); return "Estado general actualizado."; });
-export const aplicarPlantilla = async (id: string, f: FormData) => ejecutar(async (a) => { await planificarProyecto(a, id, campos(f)); return "Plan creado desde la plantilla."; });
+export const aplicarPlantilla = async (id: string, f: FormData) => ejecutar(async (a) => { await adj.planificarProyecto(a, id, campos(f)); return "Plan creado desde la plantilla."; });
 export const cambiarFase = async (id: string, faseId: string) => ejecutar((a) => o.cambiarFase(a, id, faseId));
 export const agregarMiembro = async (id: string, f: FormData) => ejecutar(async (a) => { await o.modificarEquipo(a, id, campos(f)); return "Equipo actualizado."; });
 export const quitarMiembro = async (id: string, usuarioId: string) => ejecutar(async (a) => { await o.modificarEquipo(a, id, { usuarioId, quitar: true }); return "Persona quitada del equipo."; });

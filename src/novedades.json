@@ -1,5 +1,18 @@
 [
   {
+    "version": "0.6.0",
+    "tipo": "menor",
+    "novedades": [
+      "Diseño nuevo: la entrada es un edificio con sus oficinas, y al entrar a un área los pisos pasan a ser el menú",
+      "«Crear», arriba a la derecha, reúne los ingresos: clientes, presupuestos, proyectos, pagos, cuotas, gastos y más",
+      "Comercial es un río: las oportunidades avanzan como burbujas hasta «Ganado» y su proyecto aparece en la obra",
+      "Operaciones levanta una torre por proyecto. También puedes ingresar un proyecto que ya está en marcha",
+      "Finanzas muestra lo cobrado, las cuotas pendientes y el reparto entre participantes",
+      "Dirección sigue el dinero desde la propuesta hasta el reparto, con el registro de ID, las liquidaciones por proyecto y lo que no cuadra",
+      "Los paneles anteriores están en «Indicadores» de cada área"
+    ]
+  },
+  {
     "version": "0.5.0",
     "tipo": "menor",
     "novedades": [

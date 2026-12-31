@@ -126,6 +126,20 @@ await com.enviarPresupuesto(comercial, b1.id);
 await com.registrarSeguimiento(comercial, { oportunidadId: op1.id, detalle: "Revisan la propuesta con su equipo técnico.", proximaAccion: "Llamar para resolver dudas", proximaFecha: d(2) });
 await com.crearOportunidad(comercial, { clienteId: valle, nombre: "Calefacción spa", responsableId: comercial.id, cierreEstimado: d(40) });
 const op3 = await com.crearOportunidad(comercial, { clienteId: mirador, nombre: "Edificio Las Condes" });
+// Oportunidades en cada etapa, para ver el río de Comercial con montos y seguimientos distintos.
+for (const x of [
+  { c: valle, nombre: "Piscina temperada", neto: "12400000", hasta: "borrador", paso: "Pedir planos de arquitectura", en: 3 },
+  { c: austral, nombre: "Torre Atlántico", neto: "9300000", hasta: "borrador", paso: "Visita a terreno", en: 9 },
+  { c: mirador, nombre: "Bodega frigorífica", neto: "3200000", hasta: "enviado", paso: "Enviar aclaraciones", en: -3 },
+  { c: valle, nombre: "Lavandería central", neto: "185", moneda: "UF", hasta: "enviado", paso: "Llamar por la propuesta", en: 5 },
+  { c: austral, nombre: "Ampliación etapa 2", neto: "7900000", hasta: "aprobado", paso: "Confirmar fecha de inicio", en: 1 },
+] as const) {
+  const o = await com.crearOportunidad(comercial, { clienteId: x.c, nombre: x.nombre, responsableId: comercial.id, cierreEstimado: d(25) });
+  const p = await com.crearPresupuesto(comercial, o.id, { moneda: "moneda" in x ? x.moneda : "CLP", neto: x.neto, impuestoPuntos: "19", vigenteHasta: d(25), hitos: tres });
+  if (x.hasta !== "borrador") await com.enviarPresupuesto(comercial, p.id);
+  if (x.hasta === "aprobado") await com.aprobarPresupuesto(direccion, p.id, { documentoVersionId: (await subirArchivo(comercial, { titulo: "Presupuesto v1 aceptado", ambito: "comercial", categoria: "presupuesto", oportunidadId: o.id }, archivo("presupuesto-v1.pdf", x.nombre))).versionId });
+  await com.registrarSeguimiento(comercial, { oportunidadId: o.id, detalle: "Conversación inicial con el cliente.", proximaAccion: x.paso, proximaFecha: d(x.en) });
+}
 await com.cambiarEstadoOportunidad(comercial, op3.id, { estado: "perdida", motivoPerdida: "El cliente eligió una oferta con menor plazo." });
 await ops.crearTarea(direccion, { titulo: "Definir política de respaldos", responsableId: direccion.id, vence: d(7), prioridad: "alta" });
 await crearPropuesta({ tipo: "servicio", id: null, nombre: "LIV (demostración)", organizacionId: o!.id, permisos: new Set(["proyectos.leer", "proyectos.leer_todos", "propuestas.crear", "finanzas.leer"]) }, { tipo: "cuota.reprogramar", datos: { cuotaId: cuotas[2]!.id, fechaPrevista: d(45), motivo: "La entrega final se movió dos semanas" }, justificacion: "El hito de coordinación se reprogramó y la cuota final depende de la entrega." });

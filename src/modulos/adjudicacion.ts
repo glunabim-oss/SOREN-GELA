@@ -8,7 +8,7 @@ import { ErrorConflicto, ErrorNegocio, ErrorNoEncontrado } from "@/dominio/error
 import { hoy, sumarDias } from "@/dominio/fechas";
 import { hitosDePresupuesto, moverOportunidad, obtenerOportunidad, obtenerPresupuesto } from "./comercial";
 import { encolar } from "./trabajos";
-import { type Actor, auditar, exigir, exigirProyecto, exigirUsuarioDeOrg, filas, validar, zFecha, zId, zIdOpcional, zTexto, zTextoOpcional } from "./nucleo";
+import { type Actor, auditar, exigir, exigirProyecto, exigirUsuarioDeOrg, filas, validar, zFecha, zFechaOpcional, zId, zIdOpcional, zTexto, zTextoOpcional } from "./nucleo";
 
 /** Quién usa ya un código, comparado en su forma normalizada. */
 export async function buscarCodigo(organizacionId: string, codigo: string) {
@@ -99,6 +99,43 @@ export async function aplicarPlantilla(a: Actor, proyectoId: string, versionId: 
     }
   }
   await bd().update(t.proyectos).set({ plantillaVersionId: versionId, faseActualId: primera, terminoPrevisto: dia ? sumarDias(inicio, dia) : null }).where(eq(t.proyectos.id, proyectoId));
+}
+
+const zProyectoDirecto = z.object({
+  clienteId: zId, codigo: zTextoOpcional(30), nombre: zTexto(200), tipo: z.enum(TIPOS_PROYECTO), plantillaVersionId: zIdOpcional, responsableId: zIdOpcional,
+  inicio: zFecha.default(() => hoy()), terminoPrevisto: zFechaOpcional, alcance: zTextoOpcional(),
+}).refine((d) => !d.terminoPrevisto || d.terminoPrevisto >= d.inicio, { path: ["terminoPrevisto"], message: "El término no puede ser anterior al inicio." });
+
+/**
+ * Ingresa un proyecto que no viene de un presupuesto de SOREN: ya estaba en marcha, o se acordó por otra vía.
+ * No crea cuotas: lo pactado se registra aparte, en Finanzas, por quien tiene ese permiso.
+ */
+export const crearProyecto = operacion("adjudicacion.crearProyecto", async (a: Actor, entrada: unknown): Promise<{ proyectoId: string; codigo: string }> => {
+  exigir(a, "proyectos.editar");
+  const d = validar(zProyectoDirecto, entrada);
+  return enTransaccion(async () => {
+    const [cliente] = await bd().select({ id: t.clientes.id }).from(t.clientes).where(and(eq(t.clientes.id, d.clienteId), eq(t.clientes.organizacionId, a.organizacionId)));
+    if (!cliente) throw new ErrorNoEncontrado("El cliente");
+    await exigirUsuarioDeOrg(a, d.responsableId);
+    if (d.codigo) await exigirCodigoLibre(a.organizacionId, d.codigo);
+    const codigo = d.codigo ? limpiarCodigo(d.codigo) : await reservarCodigo(a.organizacionId, d.tipo);
+    const [p] = await bd().insert(t.proyectos).values({ organizacionId: a.organizacionId, codigo, codigoNormalizado: normalizarCodigo(codigo), nombre: d.nombre, tipo: d.tipo, clienteId: cliente.id, responsableId: d.responsableId, inicio: d.inicio, alcance: d.alcance }).returning();
+    const proyectoId = p!.id;
+    if (d.plantillaVersionId) await aplicarPlantilla(a, proyectoId, d.plantillaVersionId, d.inicio);
+    if (d.terminoPrevisto) await bd().update(t.proyectos).set({ terminoPrevisto: d.terminoPrevisto }).where(eq(t.proyectos.id, proyectoId));
+    if (d.responsableId) await bd().insert(t.proyectoMiembros).values({ proyectoId, usuarioId: d.responsableId, funcion: "Responsable" });
+    await auditar(a, { accion: "proyecto.crear", entidad: "proyecto", entidadId: proyectoId, proyectoId, resumen: `Ingresó directamente el proyecto ${codigo} · ${d.nombre}` });
+    await encolar({ tipo: "alertas.evaluar", organizacionId: a.organizacionId, clave: `alertas:proyecto:${proyectoId}` });
+    return { proyectoId, codigo };
+  }).catch((e) => {
+    if (restriccionViolada(e) === "proyectos_codigo_unico") throw new ErrorConflicto("Ese código acaba de ser asignado a otro proyecto. Elige otro.", { codigo: "Código en uso." });
+    throw e;
+  });
+});
+/** Clientes que se pueden elegir al ingresar un proyecto. Solo el nombre: la ficha exige el permiso de Comercial. */
+export async function clientesParaProyecto(a: Actor) {
+  exigir(a, "proyectos.editar");
+  return bd().select({ id: t.clientes.id, nombre: t.clientes.nombre }).from(t.clientes).where(and(eq(t.clientes.organizacionId, a.organizacionId), eq(t.clientes.estado, "activo"))).orderBy(t.clientes.nombre);
 }
 
 /** Da un plan completo a un proyecto que nació sin plantilla (adjudicado sin ella o importado). Solo si aún no tiene fases. */

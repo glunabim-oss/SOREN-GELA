@@ -1,4 +1,4 @@
-/* SOREN · tokens visuales GELA. Versión 1.1.0.
+/* SOREN · tokens visuales GELA. Versión 1.3.0.
    Procedencia: interfaz de LIV (tokens de color, tipografía y degradado) y logotipo de GELA Engineering Lab.
    Son una copia propia: SOREN no lee archivos ni servicios de LIV. Uso, contraste y cambios: docs/identidad-visual.md.
    Este es el único archivo de estilos que declara colores; npm run auditar lo comprueba. */
@@ -14,13 +14,19 @@
   --exito: #12805c; --aviso: #8f5300; --aviso-vivo: #e29a1c; --peligro: #b3261e; --info: #0a72e8; --neutro: #667893;
   --sombra: 0 10px 28px rgb(0 60 140 / .07), 0 1px 2px rgb(0 60 140 / .05); --sombra-hoja: 0 18px 40px rgb(0 60 140 / .14);
   --e1: 4px; --e2: 8px; --e3: 12px; --e4: 16px; --e5: 24px; --e6: 32px; --e7: 48px;
-  --radio: 11px; --radio-g: 16px; --alto-barra: 68px;
+  --radio: 11px; --radio-g: 16px; --alto-barra: 76px;
   --t-xs: .8rem; --t-s: .875rem; --t-m: .95rem; --t-l: 1.125rem; --t-xl: 1.6rem;
   --letra: "Letra GELA", system-ui, -apple-system, sans-serif;
   /* Apoyos */
   --blanco: #ffffff; --marino: #002047; --sombra-base: #003c8c; --dibujo: #0a62f5; --seleccion: #dcebfe; --fondo-aviso: #fdf1dc; --fondo-peligro: #fbe4e2; --fondo-info: #e3effe; --texto-peligro: #8c1d17; --texto-aviso: #6e4000; --fondo-borde: #e2f0fc; --opaco: #000;
-  /* Departamentos. Con texto blanco encima cumplen 4,5:1 */
+  /* Departamentos: color (con texto blanco encima cumple 4,5:1), segundo tono para rellenos y tinte de fondo */
   --area-comercial: #0079b8; --area-operaciones: #0b66d8; --area-finanzas: #0a7f52; --area-direccion: #0b2f63;
-  /* Escenas: el edificio y la obra */
-  --sale: #c56a12; --etapa-1: #7ccff5; --etapa-2: #35b3ee; --etapa-3: #0a9add; --etapa-4: #0077b6; --congelado: #5aa9b8; --fantasma: #8fb4de; --suelo: #eaf4fd; --suelo-canto: #a9c8ec; --traza: #cfe2f6; --calle: #dbe9f8; --fase-hecha: #5fd0ff; --fase-resto: #d6f1ff; --noche: #001a3c;
+  --area-comercial-2: #0a9ce0; --area-operaciones-2: #2b84f0; --area-finanzas-2: #12a067; --area-direccion-2: #24508f;
+  --tinte-comercial: #dcf2fd; --tinte-operaciones: #dce9fd; --tinte-finanzas: #dbf2e7; --tinte-direccion: #dfe5f0; --tinte-inicio: #f1f7fd;
+  /* Escenas: burbujas del río, por etapa (brillo, cuerpo y borde). Llevan texto oscuro */
+  --bola-1a: #ffffff; --bola-1b: #e9f4fd; --bola-1c: #cfe3f6; --bola-2a: #f2fbff; --bola-2b: #cfeefe; --bola-2c: #a4daf8;
+  --bola-3a: #d8f3ff; --bola-3b: #8fdaff; --bola-3c: #52bff2; --bola-4a: #9fe3ff; --bola-4b: #4cc9ff; --bola-4c: #18a9ea;
+  --hueca: #8fc9ea; --perdido-1: #8c9bb2; --perdido-2: #c3cedd; --perdido-3: #e3eaf3;
+  /* Escenas: dinero cobrado y por cobrar */
+  --cobro-1: #1fa873; --cobro-2: #0a7f52; --cobro-3: #7fd0ab; --cobro-4: #d3f0e1; --bloque: #e3edf8; --propuesta: #9adcfb;
 }

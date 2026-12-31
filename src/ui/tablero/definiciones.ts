@@ -101,7 +101,7 @@ export async function tableroProyectos(a: Actor, f: { estado?: string; atrasados
     filtro: estado || f.atrasados ? { t: [estado && etiqueta(estado), f.atrasados && "con tareas atrasadas"].filter(Boolean).join(", "), quitar: "/operaciones/proyectos" } : undefined,
     kanban: "estado", calendario: "terminoPrevisto", tarjeta: ["cliente", "faseId", "avance", "responsableId", "terminoPrevisto"],
     grupos: grupos(claves(PROYECTO), { terminado: "Terminados", congelado: "Congelados", cancelado: "Cancelados" }),
-    vacio: { t: "Aún no hay proyectos", d: "Un proyecto nace al adjudicar un presupuesto aprobado, o al conciliar un registro importado." },
+    vacio: { t: "Aún no hay proyectos", d: "Un proyecto nace al ganar una oportunidad. Si ya está en marcha, ingrésalo con «Crear»." },
     columnas: [
       { id: "estado", t: "Estado general", tipo: "estado", edita, opciones: ops(claves(PROYECTO)), pide: { congelado: motivo("Congelar proyecto"), cancelado: motivo("Cancelar proyecto"), en_desarrollo: motivo("Volver a desarrollo") } },
       { id: "cliente", t: "Cliente", tipo: puede(a, "comercial.leer") ? "enlace" : "texto", ancho: 200 },
@@ -172,7 +172,7 @@ export async function tableroCuotas(a: Actor, f: { estado?: string; q?: string }
   return conPropias(a, "cuota", edita, {
     id: "cuotas", editor: "cuotas", columnaNombre: "Cuota", panel: true, calendario: "fechaPrevista", busqueda: f.q, aviso: avisoTope(r), filtro: estado ? { t: FILTRO_CUOTA[estado]!, quitar: "/finanzas/cuotas" } : undefined,
     grupos: [{ id: "vencida", t: "Vencidas", c: colorDe("vencida") }, { id: "por_cobrar", t: "Por cobrar", c: colorDe("por_cobrar") }, { id: "cobrada", t: "Cobradas", c: colorDe("cobrada") }, { id: "anulada", t: "Anuladas", c: colorDe("anulada") }],
-    vacio: { t: "No hay cuotas", d: "Las cuotas se crean al adjudicar un presupuesto." },
+    vacio: { t: "No hay cuotas", d: "Nacen al ganar una oportunidad. También puedes agregarlas con «Crear»." },
     columnas: [
       { id: "proyecto", t: "Proyecto", tipo: "enlace", ancho: 120 }, { id: "cliente", t: "Cliente", tipo: "enlace", ancho: 190 },
       { id: "situacion", t: "Situación", tipo: "estado", opciones: ops(["vencida", "prevista", "parcial", "cobrada", "anulada"]), nota: "Se calcula con los cobros reales y la fecha prevista. Para cambiarla, registra un cobro desde el detalle." },

@@ -139,6 +139,12 @@ export function abreviar(texto: string, moneda: Moneda): string {
   const decimas = dividirRedondeando(abs, 100_000n * FACTOR);
   return `${prefijo} ${signo}${miles(decimas / 10n)},${decimas % 10n} M`;
 }
+/** Total abreviado de cada moneda. Las monedas nunca se suman entre sí. */
+export function abreviarTotales(l: { moneda: Moneda; monto: string }[]): string[] {
+  const m = new Map<Moneda, bigint>();
+  for (const x of l) m.set(x.moneda, (m.get(x.moneda) ?? 0n) + aUnidades(x.monto));
+  return [...m].sort(([x], [y]) => (x < y ? -1 : 1)).map(([k, v]) => abreviar(aTexto(v), k));
+}
 /** Para rellenar un campo editable. */
 export const formatearCampo = (texto: string) => aTexto(aUnidades(texto)).replace(".", ",");
 export const formatearPuntos = (puntos: string) => `${formatearCampo(puntos)} %`;

@@ -55,14 +55,30 @@ El [registro de decisiones](decisiones.md) explica cada una y el costo que acept
 
 ## El edificio y las escenas
 
-La entrada es un edificio con un piso por departamento, y Operaciones es una obra donde cada proyecto es un edificio y cada fase un piso. Son otra forma de ver y accionar los mismos registros, no otra fuente:
+La entrada es un edificio con un piso por departamento, y al entrar a uno los pisos pasan a ser el menú. Cada área tiene su vista propia y, al lado, sus tableros. Son otra forma de ver y accionar los mismos registros, no otra fuente:
+
+| Área | Vista propia | Caso de uso |
+|---|---|---|
+| Comercial | Río: cada oportunidad es una burbuja que avanza hasta «Ganado» o «Perdido» | `rioComercial` |
+| Operaciones | Obra: cada proyecto es una torre y cada fase, un nivel | `proyectosEnObra` |
+| Finanzas | Lo cobrado, las cuotas pendientes y el reparto entre participantes | `cobrosYReparto` |
+| Dirección | El dinero desde la propuesta hasta el reparto, un resumen por área y lo que no cuadra | `flujoDelDinero`, `paneles` |
 
 - `src/modulos/panorama.ts` resume las áreas que la persona puede leer. Un área sin permiso no se consulta ni viaja al navegador. Solo lee.
 - `proyectosEnObra` (Operaciones) entrega proyectos abiertos con el avance de cada fase según sus tareas principales. Un proyecto tiene atraso si tiene tareas atrasadas o pasó su término; uno congelado, nunca.
+- `rioComercial` (Comercial) entrega las oportunidades abiertas con su presupuesto vigente (el aprobado o, si no hay, la última versión) y su último próximo paso. El tamaño compara montos de una misma moneda; no hay conversión ni suma entre monedas.
+- Arrastrar una burbuja usa las mismas transiciones que la tabla: la interfaz solo ofrece las permitidas y el servidor las vuelve a comprobar. Pasar un borrador a «Propuesta enviada» marca ese presupuesto como enviado, y se confirma antes. «Ganada» abre la adjudicación y exige presupuesto aprobado. Con teclado o con el dedo se avanza desde la ficha.
 - Pasar de fase, terminar y cambiar responsable usan los mismos casos de uso que la tabla.
-- `src/ui/edificio/` dibuja en SVG, sin bibliotecas y desde el servidor. Los nombres y botones son HTML, así que funcionan con teclado y lector de pantalla. Con «reducir movimiento» no hay animaciones.
-- El dibujo de Finanzas usa la moneda con más movimiento, sin sumar monedas. Lo lleno es dinero real y lo punteado, previsto.
-- La tabla sigue siendo la vista para muchos datos: `/operaciones/proyectos`. Los enlaces antiguos a `/operaciones` con filtros llevan ahí, y los de la lista de tareas, a `/mi-trabajo`.
+- `flujoDelDinero` compara todas las etapas en neto, sin impuesto: lo cobrado se lleva a neto en la proporción de su cuota. Las proporciones (`valor`, `razon`) solo sirven para dibujar; los importes viajan ya formateados desde el servidor.
+- `liquidacionesPorProyecto` y `registroDeCodigos` arman los tableros «Liquidaciones por proyecto» y «Registro de ID» de Dirección.
+- Finanzas y Dirección dibujan la moneda con más movimiento y muestran las demás aparte. Nunca se suman.
+- `src/ui/escena/` tiene las ilustraciones y las piezas del dibujo; `src/ui/edificio/`, el río y la obra. Los nombres y botones son HTML, así que funcionan con teclado y lector de pantalla. Con «reducir movimiento» no hay animaciones.
+
+## Ingresar información
+
+«Crear» reúne los doce ingresos de `src/ui/crear.ts`, cada uno con el permiso que exige. Cada formulario tiene su dirección (`/crear/pago`) y se abre al costado de la pantalla en que se está; con la dirección directa, se abre como página. Llaman a los mismos casos de uso que los tableros.
+
+Un proyecto nace al adjudicar un presupuesto. `crearProyecto` ingresa además uno que ya está en marcha: usa la misma reserva de ID, por lo que rechaza uno repetido, y no crea cuotas. Las suyas se agregan con `crearCuota`, y en Dirección figuran como «Sin propuesta».
 
 ## Tableros
 
