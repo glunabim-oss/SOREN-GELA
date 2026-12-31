@@ -11,7 +11,7 @@
     "build": "next build && npm run build:procesos",
     "build:procesos": "node scripts/empaquetar.mjs",
     "start": "next start",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "next typegen && tsc --noEmit",
     "test": "vitest run",
     "db:generar": "drizzle-kit generate",
     "db:migrar": "tsx src/comandos/migrar.ts",
