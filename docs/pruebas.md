@@ -7,6 +7,7 @@ Cada archivo de `pruebas/arneses/` protege un riesgo. Usan PostgreSQL real con d
 | Dominio | `dominio` | Dinero, porcentajes, redondeo, códigos y transiciones |
 | Contratos | `contratos`, `contratos-api` | Que lo declarado sea lo que ocurre; que la API responda según su OpenAPI |
 | Persistencia | `persistencia`, `tableros` | Restricciones, transacciones y edición por celda |
+| Columnas propias | `columnas` | Tipos, permisos por área, historial, archivo y cambios simultáneos |
 | Permisos | `permisos`, `infraestructura` | Roles, organizaciones, proyectos y usuarios de base por proceso |
 | Portal | `portal` | Publicaciones, accesos y documentos |
 | Concurrencia | `concurrencia`, `hallazgos-9a4dd15` | Operaciones simultáneas |

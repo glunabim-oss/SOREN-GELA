@@ -1,7 +1,9 @@
 import { ErrorNegocio, ErrorPermiso } from "@/dominio/errores";
+import type { RegistroColumna } from "@/dominio/columnas";
+import { escribirValor } from "./columnas";
 import * as com from "./comercial";
 import { actualizarGasto, cambiarEstadoGasto, reprogramarCuota } from "./finanzas";
-import type { Actor } from "./nucleo";
+import { type Actor, zId } from "./nucleo";
 import * as ops from "./operaciones";
 
 /**
@@ -39,8 +41,11 @@ const EDITORES: Record<string, Record<string, Editor>> = {
     estado: (a, id, estado, x) => cambiarEstadoGasto(a, id, { estado, fecha: x.fecha, referencia: x.referencia }),
   },
 };
+/** Las columnas propias se identifican por su id; las de SOREN, por su nombre. */
+const REGISTRO: Record<string, RegistroColumna> = { clientes: "cliente", oportunidades: "oportunidad", proyectos: "proyecto", tareas: "tarea", entregables: "entregable", cuotas: "cuota", gastos: "gasto" };
 export async function editarCelda(a: Actor, tablero: string, id: string, columna: string, valor: string | null, extra: Extra = {}) {
   const editores = Object.hasOwn(EDITORES, tablero) ? EDITORES[tablero]! : {};
+  if (Object.hasOwn(REGISTRO, tablero) && zId.safeParse(columna).success) return escribirValor(a, REGISTRO[tablero]!, id, columna, valor);
   if (!Object.hasOwn(editores, columna)) throw new ErrorPermiso("Esta columna no se edita desde el tablero.");
   await editores[columna]!(a, id, valor, extra);
 }

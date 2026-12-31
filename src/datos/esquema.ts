@@ -1,4 +1,5 @@
 import { sql } from "drizzle-orm";
+import { COLORES_ETIQUETA, LISTA_TIPOS, REGISTROS_COLUMNA, type ColorEtiqueta, type RegistroColumna, type TipoColumna } from "../dominio/columnas";
 import { ESTADOS_DESPLIEGUE, type EstadoDespliegue } from "../dominio/entregas";
 import {
   type AnyPgColumn, bigint, boolean, check, date, foreignKey, index, integer, jsonb, numeric, pgTable, primaryKey, text, timestamp, unique, uniqueIndex, uuid,
@@ -519,6 +520,65 @@ export const comentarios = pgTable("comentarios", {
 }, (t) => [
   check("comentarios_un_registro", sql`num_nonnulls(${t.clienteId}, ${t.oportunidadId}, ${t.proyectoId}, ${t.tareaId}, ${t.entregableId}, ${t.cuotaId}, ${t.gastoId}) = 1`),
   index().on(t.clienteId), index().on(t.oportunidadId), index().on(t.proyectoId), index().on(t.tareaId), index().on(t.entregableId), index().on(t.cuotaId), index().on(t.gastoId),
+]);
+
+/* ---------- Columnas propias de los tableros ---------- */
+export const columnasPropias = pgTable("columnas_propias", {
+  id: id(),
+  organizacionId: org(),
+  /** A qué registros pertenece. La columna aparece en todos los tableros de ese tipo. */
+  registro: text().$type<RegistroColumna>().notNull(),
+  tipo: text().$type<TipoColumna>().notNull(),
+  titulo: text().notNull(),
+  posicion: integer().notNull(),
+  /** Solo en números: unidad que se muestra (m², %) y si se suma al pie. */
+  sufijo: text(),
+  suma: boolean().notNull().default(false),
+  archivadaEn: momento(),
+  creadoEn: creado(),
+  actualizadoEn: actualizado(),
+}, (t) => [
+  enLista("columnas_propias_registro", t.registro, REGISTROS_COLUMNA), enLista("columnas_propias_tipo", t.tipo, LISTA_TIPOS),
+  check("columnas_propias_numericas", sql`${t.tipo} = 'numero' or (${t.sufijo} is null and not ${t.suma})`),
+  uniqueIndex("columnas_propias_titulo_unico").on(t.organizacionId, t.registro, sql`lower(${t.titulo})`).where(sql`${t.archivadaEn} is null`),
+  // Permite que cada valor quede atado a la organización, el registro y el tipo de su columna.
+  unique("columnas_propias_identidad").on(t.id, t.organizacionId, t.registro, t.tipo),
+]);
+export const columnaOpciones = pgTable("columna_opciones", {
+  id: id(),
+  columnaId: uuid().notNull().references(() => columnasPropias.id),
+  texto: text().notNull(),
+  color: text().$type<ColorEtiqueta>().notNull(),
+  posicion: integer().notNull(),
+  archivadaEn: momento(),
+}, (t) => [enLista("columna_opciones_color", t.color, COLORES_ETIQUETA), unique("columna_opciones_identidad").on(t.columnaId, t.id)]);
+export const columnaValores = pgTable("columna_valores", {
+  columnaId: uuid().notNull(),
+  organizacionId: uuid().notNull(),
+  registro: text().$type<RegistroColumna>().notNull(),
+  tipo: text().$type<TipoColumna>().notNull(),
+  clienteId: uuid().references(() => clientes.id),
+  oportunidadId: uuid().references(() => oportunidades.id),
+  proyectoId: uuid().references(() => proyectos.id),
+  tareaId: uuid().references(() => tareas.id),
+  entregableId: uuid().references(() => entregables.id),
+  cuotaId: uuid().references(() => cuotas.id),
+  gastoId: uuid().references(() => gastos.id),
+  registroId: uuid().notNull().generatedAlwaysAs(sql`coalesce(cliente_id, oportunidad_id, proyecto_id, tarea_id, entregable_id, cuota_id, gasto_id)`),
+  texto: text(),
+  numero: numeric({ precision: 18, scale: 4 }),
+  fecha: date({ mode: "string" }),
+  opcionId: uuid(),
+  usuarioId: uuid().references(() => usuarios.id),
+  si: boolean(),
+  actualizadoEn: actualizado(),
+}, (t) => [
+  primaryKey({ columns: [t.columnaId, t.registroId] }),
+  foreignKey({ name: "columna_valores_columna", columns: [t.columnaId, t.organizacionId, t.registro, t.tipo], foreignColumns: [columnasPropias.id, columnasPropias.organizacionId, columnasPropias.registro, columnasPropias.tipo] }),
+  foreignKey({ name: "columna_valores_opcion", columns: [t.columnaId, t.opcionId], foreignColumns: [columnaOpciones.columnaId, columnaOpciones.id] }),
+  index().on(t.registroId),
+  check("columna_valores_un_registro", sql`num_nonnulls(${t.clienteId}, ${t.oportunidadId}, ${t.proyectoId}, ${t.tareaId}, ${t.entregableId}, ${t.cuotaId}, ${t.gastoId}) = 1 and case ${t.registro} when 'cliente' then ${t.clienteId} when 'oportunidad' then ${t.oportunidadId} when 'proyecto' then ${t.proyectoId} when 'tarea' then ${t.tareaId} when 'entregable' then ${t.entregableId} when 'cuota' then ${t.cuotaId} when 'gasto' then ${t.gastoId} end is not null`),
+  check("columna_valores_segun_tipo", sql`num_nonnulls(${t.texto}, ${t.numero}, ${t.fecha}, ${t.opcionId}, ${t.usuarioId}, ${t.si}) = 1 and case ${t.tipo} when 'texto' then ${t.texto} is not null when 'enlace' then ${t.texto} is not null when 'numero' then ${t.numero} is not null when 'fecha' then ${t.fecha} is not null when 'estado' then ${t.opcionId} is not null when 'persona' then ${t.usuarioId} is not null when 'si' then ${t.si} is true end`),
 ]);
 
 /* ---------- Dirección, auditoría y procesos ---------- */

@@ -13,6 +13,7 @@ cliente ─ contactos
                   ├ acuerdos de reparto ─ liquidaciones ─ pagos a participantes
                   ├ gastos
                   └ publicaciones ─ accesos del portal
+tableros: columnas propias ─ etiquetas y valores (uno por columna y registro)
 técnico: trabajos ─ intentos · incidentes · procesos · respaldos · alertas técnicas
 transversal: propuestas, auditoría, idempotencia, importaciones, referencias externas
 ```
@@ -23,6 +24,16 @@ transversal: propuestas, auditoría, idempotencia, importaciones, referencias ex
 - El código de proyecto es único por organización en su forma normalizada: `ID-165` e `ID-0165` son el mismo. Un código en uso produce un conflicto visible que nombra al proyecto que lo tiene.
 - Hay un proyecto por oportunidad como máximo, y un presupuesto aprobado por oportunidad.
 - La referencia a Monday (tablero, elemento y dirección) se guarda aparte del proyecto.
+
+## Columnas propias
+
+La empresa agrega columnas a clientes, oportunidades, proyectos, tareas, entregables, cuotas y gastos. No reemplazan los campos de SOREN.
+
+- Cada valor tiene su tipo real (texto, número, fecha, etiqueta, persona, sí o no, enlace) y una clave foránea al registro, a su columna y, si corresponde, a la etiqueta o a la persona. La base rechaza un valor de otro tipo, de otra organización o con la etiqueta de otra columna.
+- Una columna pertenece a un tipo de registro: una de tareas aparece en el plan de todos los proyectos.
+- El tipo no cambia. Archivar una columna o una etiqueta conserva sus datos.
+- Ver o escribir un valor exige lo mismo que ver o modificar su registro. Crear columnas exige además `tableros.columnas`, que tienen Administración, Dirección, Comercial, Finanzas y Operaciones.
+- Una columna numérica no puede llamarse cobrado, pagado, recibido, liquidado ni reembolsado. Ningún indicador usa estos datos y no llegan al portal.
 
 ## Estados y transiciones
 

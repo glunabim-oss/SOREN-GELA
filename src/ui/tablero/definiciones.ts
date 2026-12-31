@@ -1,7 +1,9 @@
 import { aTexto, aUnidades, type Moneda } from "@/dominio/dinero";
 import { claves, ENTREGABLE, etiqueta, GASTO, OPORTUNIDAD, PROYECTO, siguientes, TAREA, type MAPAS } from "@/dominio/estados";
 import { hoy, sumarDias } from "@/dominio/fechas";
-import { colorDe, PALETA } from "@/ui/colores";
+import type { RegistroColumna } from "@/dominio/columnas";
+import { columnasDe, puedeAdministrar, valoresDe, type ValorPropio } from "@/modulos/columnas";
+import { colorDe, colorEtiqueta, PALETA } from "@/ui/colores";
 import { listarClientes, listarOportunidades, opcionesClientes } from "@/modulos/comercial";
 import { listarDocumentos } from "@/modulos/documentos";
 import { contarComentarios } from "@/modulos/elementos";
@@ -23,10 +25,25 @@ const PRIORIDAD: Columna = { id: "prioridad", t: "Prioridad", tipo: "estado", an
 const TIPO: Columna = { id: "tipo", t: "Tipo", tipo: "opcion", ancho: 120, opciones: ops(["proyecto", "ejecucion", "mantencion"]) };
 const enlaceProyecto = (id: string | null, codigo: string | null, sub = ""): Valor => (id && codigo ? { t: codigo, href: `/proyectos/${id}${sub}` } : null);
 
+/* ---------- Columnas de la empresa ---------- */
+const DONDE: Record<RegistroColumna, string> = { cliente: "la cartera de clientes", oportunidad: "oportunidades y licitaciones", proyecto: "el Master de proyectos", tarea: "el plan de todos los proyectos y las tareas generales", entregable: "los entregables de todos los proyectos", cuota: "las cuotas de todos los proyectos", gasto: "gastos, rendiciones y gastos fijos" };
+const valorPropio = (v: ValorPropio): Valor => v.usuario_id ? { id: v.usuario_id, t: v.persona ?? "" } : v.numero !== null ? Number(v.numero) : v.opcion_id ?? v.fecha ?? v.si ?? v.texto;
+/** Agrega al tablero las columnas que creó la empresa y sus valores para las filas que ya se van a mostrar. */
+async function conPropias(a: Actor, registro: RegistroColumna, edita: boolean, d: DatosTablero): Promise<DatosTablero> {
+  const todas = await columnasDe(a, registro), administra = !!d.editor && puedeAdministrar(a, registro), activas = todas.filter((c) => !c.archivada);
+  const propias = administra || todas.length ? { registro, donde: DONDE[registro], administra, archivadas: todas.filter((c) => c.archivada).map((c) => ({ id: c.id, t: c.titulo })) } : undefined;
+  if (!activas.length) return { ...d, propias };
+  const [valores, personas] = await Promise.all([valoresDe(a, registro, d.filas.flatMap((f) => [f.id, ...(f.sub ?? []).map((s) => s.id)])), activas.some((c) => c.tipo === "persona") ? listarPersonas(a) : []]);
+  const enlaces = new Set(activas.filter((c) => c.tipo === "enlace").map((c) => c.id)), por = Map.groupBy(valores, (v) => v.registro_id);
+  const completar = (f: Fila): Fila => ({ ...f, celdas: { ...f.celdas, ...Object.fromEntries((por.get(f.id) ?? []).map((v) => [v.columna_id, enlaces.has(v.columna_id) ? { t: v.texto!.replace(/^https?:\/\/(www\.)?|\/$/g, ""), href: v.texto! } : valorPropio(v)])) }, ...(f.sub && { sub: f.sub.map(completar) }) });
+  return { ...d, propias, filas: d.filas.map(completar), columnas: [...d.columnas, ...activas.map((c): Columna => ({ id: c.id, t: c.titulo, tipo: c.tipo, propia: true, edita, vaciable: true, suma: c.suma, sufijo: c.sufijo ? ` ${c.sufijo}` : undefined,
+    opciones: c.tipo === "persona" ? gente(personas) : c.tipo === "estado" ? c.opciones.map((o) => ({ v: o.id, t: o.t, c: colorEtiqueta(o.c), color: o.c, fuera: o.archivada })) : undefined }))] };
+}
+
 /* ---------- Comercial ---------- */
 export async function tableroClientes(a: Actor, f: { q?: string } = {}): Promise<DatosTablero> {
   const edita = puede(a, "comercial.editar"), [r, com] = await Promise.all([listarClientes(a, { porPagina: TOPE }), contarComentarios(a, "cliente")]);
-  return {
+  return conPropias(a, "cliente", edita, {
     id: "clientes", editor: "clientes", campoNombre: edita ? "nombre" : undefined, columnaNombre: "Cliente", columnaGrupo: "estado", panel: true, busqueda: f.q, aviso: avisoTope(r),
     grupos: [{ id: "activo", t: "Activos", c: colorDe("activo"), agrega: edita }, { id: "inactivo", t: "Inactivos", c: colorDe("inactivo") }, { id: "bloqueado", t: "Bloqueados", c: colorDe("bloqueado") }],
     agregar: edita ? { texto: "Agregar cliente" } : undefined,
@@ -36,14 +53,14 @@ export async function tableroClientes(a: Actor, f: { q?: string } = {}): Promise
       { id: "abiertas", t: "Oportunidades abiertas", tipo: "numero", ancho: 170, suma: true }, { id: "proyectos", t: "Proyectos", tipo: "numero", suma: true },
     ],
     filas: r.filas.map((c) => ({ id: c.id, nombre: c.nombre, grupo: c.estado, comentarios: com[c.id], celdas: { estado: c.estado, contacto: c.contacto, rut: c.rut, razonSocial: c.razon_social, giro: c.giro, abiertas: c.oportunidades, proyectos: c.proyectos } })),
-  };
+  });
 }
 const PERDIDA: Record<string, Pedido> = { perdida: { titulo: "Cerrar como perdida", enviar: "Cerrar como perdida", campos: [{ nombre: "motivoPerdida", etiqueta: "Motivo de la pérdida", tipo: "textarea", ayuda: "Ayuda a entender qué ajustar en las próximas propuestas." }] } };
 export async function tableroOportunidades(a: Actor, f: { licitacion?: boolean; estado?: string; q?: string } = {}): Promise<DatosTablero> {
   const edita = puede(a, "comercial.editar"), estado = f.estado === "abiertas" || (f.estado && f.estado in OPORTUNIDAD) ? f.estado : undefined;
   const [r, personas, clientes, com] = await Promise.all([listarOportunidades(a, { licitacion: f.licitacion, estado, porPagina: TOPE }), listarPersonas(a), opcionesClientes(a), contarComentarios(a, "oportunidad")]);
   const etapas = claves(OPORTUNIDAD);
-  return {
+  return conPropias(a, "oportunidad", edita, {
     id: f.licitacion ? "licitaciones" : "oportunidades", editor: "oportunidades", campoNombre: edita ? "nombre" : undefined, columnaNombre: f.licitacion ? "Licitación" : "Oportunidad", columnaGrupo: "estado", panel: true, busqueda: f.q, aviso: avisoTope(r),
     filtro: estado ? { t: estado === "abiertas" ? "Solo abiertas" : `Etapa: ${etiqueta(estado)}`, quitar: f.licitacion ? "/comercial/licitaciones" : "/comercial/oportunidades" } : undefined,
     kanban: "estado", calendario: "cierreEstimado", tarjeta: ["cliente", "neto", "responsableId", "cierreEstimado"],
@@ -60,7 +77,7 @@ export async function tableroOportunidades(a: Actor, f: { licitacion?: boolean; 
     ],
     filas: r.filas.map((o) => ({ id: o.id, nombre: o.nombre, grupo: o.estado, comentarios: com[o.id], cerrada: o.estado === "ganada" || o.estado === "perdida", fija: o.estado === "ganada" ? "Ya fue adjudicada: los cambios se hacen en el proyecto." : undefined, opciones: { estado: cambios("oportunidad", o.estado) },
       celdas: { cliente: { t: o.cliente, href: `/comercial/clientes?elemento=${o.cliente_id}` }, estado: o.estado, responsableId: de(o.responsable_id, o.responsable), neto: monto(o.neto, o.moneda), version: o.version ? `v${o.version}` : null, cierreEstimado: o.cierre_estimado, tipo: o.tipo, esLicitacion: o.es_licitacion, origen: o.origen, motivo: o.motivo_perdida } })),
-  };
+  });
 }
 
 /* ---------- Operaciones ---------- */
@@ -70,7 +87,7 @@ export async function tableroProyectos(a: Actor, f: { estado?: string; atrasados
   const [r, personas, fases, com] = await Promise.all([listarProyectos(a, { estado, atrasados: f.atrasados, porPagina: TOPE }), listarPersonas(a), fasesPorProyecto(a), contarComentarios(a, "proyecto")]);
   const porProyecto = Map.groupBy(fases, (x) => x.proyecto_id), dia = hoy();
   const dias = (desde: string, hasta: string) => Math.round((Date.parse(hasta) - Date.parse(desde)) / 86_400_000);
-  return {
+  return conPropias(a, "proyecto", edita, {
     id: "proyectos", editor: "proyectos", columnaNombre: "Proyecto", columnaGrupo: "estado", panel: true, busqueda: f.q, aviso: avisoTope(r),
     filtro: estado || f.atrasados ? { t: [estado && etiqueta(estado), f.atrasados && "con tareas atrasadas"].filter(Boolean).join(", "), quitar: "/operaciones" } : undefined,
     kanban: "estado", calendario: "terminoPrevisto", tarjeta: ["cliente", "faseId", "avance", "responsableId", "terminoPrevisto"],
@@ -87,7 +104,7 @@ export async function tableroProyectos(a: Actor, f: { estado?: string; atrasados
     filas: r.filas.map((p) => ({ id: p.id, nombre: `${p.codigo} · ${p.nombre}`, grupo: p.estado, href: `/proyectos/${p.id}`, comentarios: com[p.id], cerrada: p.estado === "terminado" || p.estado === "cancelado",
       opciones: { estado: cambios("proyecto", p.estado), faseId: p.estado === "en_desarrollo" || p.estado === "congelado" ? (porProyecto.get(p.id) ?? []).map((x) => ({ v: x.id, t: `${x.orden}. ${x.nombre}` })) : p.fase_id ? [{ v: p.fase_id, t: p.fase! }] : [] },
       celdas: { cliente: puede(a, "comercial.leer") ? { t: p.cliente, href: `/comercial/clientes?elemento=${p.cliente_id}` } : p.cliente, estado: p.estado, faseId: p.fase_id, avance: { n: p.completadas, de: p.tareas }, atrasadas: p.atrasadas || null, prioridad: p.prioridad, responsableId: de(p.responsable_id, p.responsable), inicio: p.inicio, terminoPrevisto: p.termino_previsto, dias: p.estado === "en_desarrollo" && p.inicio && p.inicio <= dia ? dias(p.inicio, dia) : null, tipo: p.tipo } })),
-  };
+  });
 }
 const columnasTarea = (edita: boolean, personas: { id: string; nombre: string }[]): Columna[] => [
   { id: "responsableId", t: "Responsable", tipo: "persona", edita, vaciable: true, opciones: gente(personas) },
@@ -100,33 +117,33 @@ export async function tableroPlan(a: Actor, p: { id: string; estado: string; fas
   const abierto = p.estado === "en_desarrollo" || p.estado === "congelado", edita = abierto && puede(a, "tareas.editar");
   const [{ fases, tareas }, personas, com] = await Promise.all([planDe(a, p.id), listarPersonas(a), contarComentarios(a, "tarea")]);
   const fija = abierto ? undefined : `El proyecto está ${etiqueta(p.estado).toLowerCase()}: reábrelo para modificar su plan.`, sueltas = tareas.some((x) => !x.padre_id && !x.fase_id);
-  return {
+  return conPropias(a, "tarea", edita, {
     id: "plan", editor: "tareas", campoNombre: edita ? "titulo" : undefined, columnaNombre: "Tarea", columnaGrupo: "faseId", panel: true, kanban: "estado", calendario: "vence", tarjeta: ["responsableId", "prioridad", "vence"],
     grupos: [...fases.map((f, i) => ({ id: f.id, t: `${f.orden}. ${f.nombre}${f.id === p.faseActualId ? " · fase actual" : ""}`, c: PALETA[i % PALETA.length]!, agrega: edita })), ...(sueltas || !fases.length ? [{ id: "", t: fases.length ? "Sin fase" : "Tareas", c: colorDe("pendiente"), agrega: edita }] : [])],
     agregar: edita ? { texto: "Agregar tarea", destino: { proyectoId: p.id }, sub: "Agregar subtarea", grupo: puede(a, "proyectos.editar") ? "Agregar fase" : undefined } : undefined,
     vacio: { t: "Este proyecto no tiene tareas", d: "No quedaron tareas registradas en su plan." },
     columnas: [...columnasTarea(edita, personas), ...(fases.length ? [{ id: "faseId", t: "Fase", tipo: "opcion", ancho: 180, edita, oculta: true, opciones: fases.map((f) => ({ v: f.id, t: `${f.orden}. ${f.nombre}` })) } satisfies Columna] : []), { id: "espera", t: "Depende de", tipo: "texto", ancho: 230 }],
     filas: tareas.filter((x) => !x.padre_id).map((x) => ({ ...filaTarea(x, x.fase_id ?? "", com, fija), sub: tareas.filter((s) => s.padre_id === x.id).map((s) => filaTarea(s, x.fase_id ?? "", com, fija)) })),
-  };
+  });
 }
 /** Tareas generales de Dirección, o el trabajo asignado a quien ingresa. */
 export async function tableroTareas(a: Actor, que: "generales" | "mias", f: { q?: string } = {}): Promise<DatosTablero> {
   const mias = que === "mias", edita = puede(a, "tareas.editar"), dia = hoy(), semana = sumarDias(dia, 7);
   const [r, personas, com] = await Promise.all([listarTareas(a, mias ? { mias, abiertas: true, porPagina: TOPE } : { generales: true, porPagina: TOPE }), listarPersonas(a), contarComentarios(a, "tarea")]);
   const plazo = (v: string | null) => (!v ? "sin" : v < dia ? "atrasadas" : v === dia ? "hoy" : v <= semana ? "semana" : "despues");
-  return {
+  return conPropias(a, "tarea", edita, {
     id: que, editor: "tareas", campoNombre: edita ? "titulo" : undefined, columnaNombre: "Tarea", panel: true, kanban: "estado", calendario: "vence", tarjeta: mias ? ["proyecto", "prioridad", "vence"] : ["responsableId", "prioridad", "vence"], busqueda: f.q, aviso: avisoTope(r),
     grupos: mias ? [{ id: "atrasadas", t: "Atrasadas", c: colorDe("vencida") }, { id: "hoy", t: "Hoy", c: colorDe("en_curso") }, { id: "semana", t: "Próximos 7 días", c: colorDe("en_estudio") }, { id: "despues", t: "Más adelante", c: colorDe("en_revision") }, { id: "sin", t: "Sin fecha", c: colorDe("pendiente") }]
       : [{ id: "abiertas", t: "Por hacer", c: colorDe("en_desarrollo"), agrega: edita }, { id: "completada", t: "Completadas", c: colorDe("completada") }, { id: "cancelada", t: "Canceladas", c: colorDe("cancelada") }],
     agregar: edita && !mias ? { texto: "Agregar tarea" } : undefined, vacio: { t: "No tienes tareas abiertas", d: "Las tareas que te asignen aparecerán aquí, ordenadas por vencimiento." },
     columnas: [...(mias ? [{ id: "proyecto", t: "Proyecto", tipo: "enlace", ancho: 230 } satisfies Columna] : []), ...columnasTarea(edita, personas).filter((c) => !mias || c.id !== "responsableId")],
     filas: r.filas.map((x) => { const y = filaTarea(x, mias ? plazo(x.vence) : x.estado === "completada" || x.estado === "cancelada" ? x.estado : "abiertas", com); return { ...y, celdas: { ...y.celdas, proyecto: x.proyecto_id ? { t: `${x.codigo} · ${x.proyecto}`, href: `/proyectos/${x.proyecto_id}` } : null } }; }),
-  };
+  });
 }
 export async function tableroEntregables(a: Actor, p: { id: string; estado: string }): Promise<DatosTablero> {
   const abierto = p.estado === "en_desarrollo" || p.estado === "congelado", edita = abierto && puede(a, "proyectos.editar");
   const [l, com] = await Promise.all([entregablesDe(a, p.id), contarComentarios(a, "entregable")]);
-  return {
+  return conPropias(a, "entregable", edita, {
     id: "entregables", editor: "entregables", campoNombre: edita ? "nombre" : undefined, columnaNombre: "Entregable", columnaGrupo: "estado", panel: true, kanban: "estado", calendario: "vence", tarjeta: ["vence", "documento", "revisiones"],
     grupos: grupos(claves(ENTREGABLE), { pendiente: "Pendientes", observado: "Observados", aprobado: "Aprobados", entregado: "Entregados" }).map((g) => ({ ...g, agrega: edita && g.id === "pendiente" })),
     agregar: edita ? { texto: "Agregar entregable", destino: { proyectoId: p.id } } : undefined, vacio: { t: "Sin entregables", d: "Este proyecto no tiene documentos, planos ni modelos comprometidos." },
@@ -135,7 +152,7 @@ export async function tableroEntregables(a: Actor, p: { id: string; estado: stri
       { id: "vence", t: "Comprometido", tipo: "fecha", edita, vence: true }, { id: "documento", t: "Documento", tipo: "texto", ancho: 220 }, { id: "revisiones", t: "Revisiones", tipo: "numero" }, { id: "ultima", t: "Última observación", tipo: "texto", ancho: 280 },
     ],
     filas: l.map((e) => ({ id: e.id, nombre: e.nombre, grupo: e.estado, comentarios: com[e.id], cerrada: e.estado === "aprobado" || e.estado === "entregado", fija: abierto ? undefined : `El proyecto está ${etiqueta(p.estado).toLowerCase()}.`, opciones: { estado: cambios("entregable", e.estado) }, celdas: { estado: e.estado, vence: e.vence, documento: e.documento, revisiones: e.revisiones.length || null, ultima: e.revisiones.find((r) => r.observaciones)?.observaciones ?? null } })),
-  };
+  });
 }
 
 /* ---------- Finanzas ---------- */
@@ -143,7 +160,7 @@ const FILTRO_CUOTA: Record<string, string> = { por_cobrar: "Por cobrar", vencida
 export async function tableroCuotas(a: Actor, f: { estado?: string; q?: string } = {}): Promise<DatosTablero> {
   const edita = puede(a, "finanzas.editar"), estado = f.estado && f.estado in FILTRO_CUOTA ? f.estado : undefined;
   const [r, com] = await Promise.all([listarCuotas(a, { estado, porPagina: TOPE }), contarComentarios(a, "cuota")]);
-  return {
+  return conPropias(a, "cuota", edita, {
     id: "cuotas", editor: "cuotas", columnaNombre: "Cuota", panel: true, calendario: "fechaPrevista", busqueda: f.q, aviso: avisoTope(r), filtro: estado ? { t: FILTRO_CUOTA[estado]!, quitar: "/finanzas/cuotas" } : undefined,
     grupos: [{ id: "vencida", t: "Vencidas", c: colorDe("vencida") }, { id: "por_cobrar", t: "Por cobrar", c: colorDe("por_cobrar") }, { id: "cobrada", t: "Cobradas", c: colorDe("cobrada") }, { id: "anulada", t: "Anuladas", c: colorDe("anulada") }],
     vacio: { t: "No hay cuotas", d: "Las cuotas se crean al adjudicar un presupuesto." },
@@ -156,7 +173,7 @@ export async function tableroCuotas(a: Actor, f: { estado?: string; q?: string }
     ],
     filas: r.filas.map((q) => ({ id: q.id, nombre: `${q.numero}. ${q.descripcion}`, grupo: q.estado === "prevista" || q.estado === "parcial" ? "por_cobrar" : q.estado, comentarios: com[q.id], cerrada: q.estado === "cobrada" || q.estado === "anulada", fija: q.estado === "cobrada" || q.estado === "anulada" ? `La cuota está ${etiqueta(q.estado).toLowerCase()}: no se reprograma.` : undefined,
       celdas: { proyecto: enlaceProyecto(q.proyecto_id, q.codigo, "/finanzas"), cliente: puede(a, "comercial.leer") ? { t: q.cliente, href: `/comercial/clientes?elemento=${q.cliente_id}` } : { t: q.cliente, href: `/proyectos/${q.proyecto_id}` }, situacion: q.estado, fechaPrevista: q.fecha_prevista, parte: q.porcentaje === null ? null : Number(q.porcentaje), neto: monto(q.neto_pactado, q.moneda), impuesto: monto(q.impuesto_pactado, q.moneda), total: monto(q.total_pactado, q.moneda), cobrado: monto(q.cobrado, q.moneda), pendiente: monto(q.pendiente, q.moneda) } })),
-  };
+  });
 }
 const FILTRO_COBRO: Record<string, string> = { por_distribuir: "Por distribuir", sin_respaldo: "Sin respaldo adjunto", anulados: "Anulados" };
 export async function tableroCobros(a: Actor, f: { situacion?: string; mes?: boolean; q?: string } = {}): Promise<DatosTablero> {
@@ -197,7 +214,7 @@ export type TipoGasto = "proyecto" | "fijo" | "rendicion";
 export const NOMBRE_GASTO: Record<TipoGasto, string> = { proyecto: "Gasto de proyecto", fijo: "Gasto fijo", rendicion: "Rendición por reembolsar" };
 export async function tableroGastos(a: Actor, tipo?: TipoGasto, f: { q?: string } = {}): Promise<DatosTablero> {
   const edita = puede(a, "finanzas.editar"), [r, com] = await Promise.all([listarGastos(a, { tipo, porPagina: TOPE }), contarComentarios(a, "gasto")]);
-  return {
+  return conPropias(a, "gasto", edita, {
     id: `gastos-${tipo ?? "todos"}`, editor: "gastos", campoNombre: edita ? "concepto" : undefined, columnaNombre: "Concepto", columnaGrupo: "estado", panel: true, kanban: "estado", calendario: "vence", tarjeta: ["monto", "proyecto", "participante", "vence"], busqueda: f.q, aviso: avisoTope(r),
     grupos: grupos(claves(GASTO), { pendiente: "Por aprobar", aprobado: "Aprobados, por pagar", pagado: "Pagados", rechazado: "Rechazados" }), vacio: { t: "No hay gastos", d: "Un gasto llega a caja solo cuando se registra su pago." },
     columnas: [
@@ -208,7 +225,7 @@ export async function tableroGastos(a: Actor, tipo?: TipoGasto, f: { q?: string 
     ],
     filas: r.filas.map((g) => ({ id: g.id, nombre: g.concepto, grupo: g.estado, comentarios: com[g.id], cerrada: g.estado === "pagado" || g.estado === "rechazado", fija: g.estado === "pagado" ? "Ya está pagado: no se modifica." : undefined, opciones: { estado: cambios("gasto", g.estado) },
       celdas: { estado: g.estado, monto: monto(g.monto, g.moneda), tipo: g.tipo, proyecto: enlaceProyecto(g.proyecto_id, g.codigo), participante: g.participante, fecha: g.fecha, vence: g.vence, pagado: g.pagado_fecha, referencia: g.pagado_referencia } })),
-  };
+  });
 }
 export async function tableroCaja(a: Actor, f: { desde: string; hasta: string }): Promise<DatosTablero> {
   const { movimientos: r } = await flujoCaja(a, { ...f, porPagina: TOPE });

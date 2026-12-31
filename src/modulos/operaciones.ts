@@ -45,7 +45,7 @@ const editable = (p: { estado: string }) => { if (p.estado === "terminado" || p.
  * Dentro de la transacción, fija el estado del proyecto hasta confirmar. Cerrar un proyecto exige bloquear la misma fila:
  * o el cierre ve este cambio, o este cambio ve el cierre. Con `exclusivo` para operaciones que además modifican el proyecto.
  */
-async function exigirPlanAbierto(a: Actor, proyectoId: string, exclusivo = false) {
+export async function exigirPlanAbierto(a: Actor, proyectoId: string, exclusivo = false) {
   const p = await exigirProyecto(a, proyectoId);
   const [x] = await filas<{ estado: string }>(sql`select estado from proyectos where id = ${proyectoId} ${exclusivo ? sql`for update` : sql`for share`}`);
   editable(x!);
@@ -137,7 +137,7 @@ const zTarea = z.object({
   proyectoId: zIdOpcional, faseId: zIdOpcional, padreId: zIdOpcional, titulo: zTexto(300), detalle: zTextoOpcional(), prioridad: z.enum(["baja", "media", "alta", "critica"]).default("media"),
   responsableId: zIdOpcional, inicio: zFechaOpcional, vence: zFechaOpcional, requiere: z.array(zId).max(30).default([]),
 });
-async function exigirAccesoTarea(a: Actor, proyectoId: string | null, responsableId?: string | null) {
+export async function exigirAccesoTarea(a: Actor, proyectoId: string | null, responsableId?: string | null) {
   if (proyectoId) { await exigirPlanAbierto(a, proyectoId); return; }
   if (a.tipo === "servicio" || (!puede(a, "direccion.leer") && (!usuarioId(a) || responsableId !== usuarioId(a)))) throw new ErrorPermiso("Las tareas generales las gestiona Dirección.");
 }

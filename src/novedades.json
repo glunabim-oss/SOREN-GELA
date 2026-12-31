@@ -1,5 +1,13 @@
 [
   {
+    "version": "0.2.0",
+    "tipo": "menor",
+    "novedades": [
+      "Los tableros permiten columnas propias: texto, número, fecha, etiquetas de color, persona, sí o no y enlace.",
+      "Cada encabezado abre un menú para ordenar, agrupar u ocultar la columna."
+    ]
+  },
+  {
     "version": "0.1.0",
     "tipo": "menor",
     "novedades": [

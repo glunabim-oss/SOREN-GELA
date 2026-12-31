@@ -6,7 +6,7 @@ Traduce la edición de una celda al caso de uso que corresponde. No tiene reglas
 
 **Tablas que controla:** Ninguno
 
-**Módulos que puede usar:** `nucleo`, `comercial`, `finanzas`, `operaciones`
+**Módulos que puede usar:** `nucleo`, `columnas`, `comercial`, `finanzas`, `operaciones`
 
 **Reglas que protege:**
 

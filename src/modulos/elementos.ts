@@ -23,6 +23,10 @@ const REGISTROS = {
 export type Registro = keyof typeof REGISTROS;
 const registro = (r: string) => { if (!Object.hasOwn(REGISTROS, r)) throw new ErrorNoEncontrado("El registro"); return REGISTROS[r as Registro]; };
 
+/** El registro, solo si el actor puede verlo. */
+export const verRegistro = (a: Actor, tipo: Registro, id: string) => registro(tipo).ver(a, id);
+export const campoDe = (tipo: Registro) => REGISTROS[tipo].campo;
+
 export const comentar = operacion("elementos.comentar", async (a: Actor, tipo: string, id: string, texto: unknown) => {
   const autorId = usuarioId(a), r = registro(tipo);
   if (!autorId) throw new ErrorPermiso("Solo una persona puede escribir en la conversación.");
