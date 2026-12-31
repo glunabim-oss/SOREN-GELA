@@ -15,6 +15,7 @@ const PROGRAMA = dirname(dirname(fileURLToPath(import.meta.url))), WINDOWS = pro
 const CASA = process.env.SOREN_CASA || join(process.env.LOCALAPPDATA || join(homedir(), ".local", "share"), "GELA", "SOREN");
 const DATOS = join(CASA, "datos"), BASE = join(DATOS, "base"), REGISTROS = join(DATOS, "registros");
 const AJUSTES = join(DATOS, "ajustes.json"), ABIERTO = join(DATOS, "abierto.json");
+const PUERTO = 3000;
 const { version } = JSON.parse(readFileSync(join(PROGRAMA, "package.json"), "utf8")) as { version: string };
 interface Ajustes { clave: string; claveSegundoFactor: string; preparada: boolean; portal: string | null }
 
@@ -28,10 +29,11 @@ const libre = (puerto: number) => new Promise<number | null>((resuelve) => {
   const s = createServer().once("error", () => resuelve(null)).listen(puerto, "127.0.0.1", () => { const d = s.address(); s.close(() => resuelve(d && typeof d === "object" ? d.port : null)); });
 });
 async function puertoWeb() {
-  for (let p = 3000; p < 3020; p++) if (await libre(p)) return p;
+  for (let p = PUERTO; p < PUERTO + 20; p++) if (await libre(p)) return p;
   throw new Falla("No hay una dirección libre para SOREN. Cierra otros programas y vuelve a intentarlo.");
 }
-const responde = async (url: string) => { try { return (await fetch(`${url}/api/salud`, { signal: AbortSignal.timeout(4000) })).ok; } catch { return false; } };
+const local = (puerto: number) => `http://localhost:${puerto}`;
+const responde = async (puerto: number) => { try { return (await fetch(`${local(puerto)}/api/salud`, { signal: AbortSignal.timeout(4000) })).ok; } catch { return false; } };
 function navegar(url: string) {
   if (process.env.SOREN_SIN_NAVEGADOR) return;
   spawn(WINDOWS ? "rundll32" : "xdg-open", WINDOWS ? ["url.dll,FileProtocolHandler", url] : [url], { detached: true, stdio: "ignore" }).on("error", () => undefined).unref();
@@ -47,11 +49,12 @@ const pgctl = (...a: string[]) => ejecutar(motor("pg_ctl"), ["-D", BASE, ...a], 
 
 function crearMotor(clave: string) {
   if (existsSync(join(BASE, "PG_VERSION"))) return;
+  // Sin codificación aquí: con UTF8 falla en Windows si la carpeta tiene tildes o eñes. La de SOREN sí es UTF8 (ver `vaciar`).
   // Se arma aparte y se mueve al final: si se interrumpe, la próxima vez parte de cero.
   const aparte = `${BASE}.nueva`, secreto = join(DATOS, "clave.tmp");
   rmSync(aparte, { recursive: true, force: true }); writeFileSync(secreto, clave, { mode: 0o600 });
   try {
-    const r = ejecutar(motor("initdb"), ["-D", aparte, "-U", "soren", "-A", "scram-sha-256", `--pwfile=${secreto}`, "-E", "UTF8", "--locale=C", "--locale-provider=icu", "--icu-locale=es-CL"], "crear-base.log");
+    const r = ejecutar(motor("initdb"), ["-D", aparte, "-U", "soren", "-A", "scram-sha-256", `--pwfile=${secreto}`, "-E", "SQL_ASCII", "--locale=C"], "crear-base.log");
     if (r === 0xC0000135) throw new Falla("A este Windows le falta un componente de Microsoft. Instálalo desde https://aka.ms/vs/17/release/vc_redist.x64.exe y vuelve a abrir SOREN.");
     if (r !== 0) throw new Falla(`No se pudo crear la base de datos.\n${cola("crear-base.log")}`);
   } finally { rmSync(secreto, { force: true }); }
@@ -65,14 +68,15 @@ async function abrirMotor() {
 }
 async function vaciar(url: string) {
   const c = new pg.Client({ connectionString: url.replace(/\/soren$/, "/postgres") }); await c.connect();
-  try { await c.query("drop database if exists soren with (force)"); await c.query("create database soren"); } finally { await c.end(); }
+  try { await c.query("drop database if exists soren with (force)"); await c.query("create database soren template template0 encoding 'UTF8' locale_provider icu icu_locale 'es-CL' lc_collate 'C' lc_ctype 'C'"); } finally { await c.end(); }
 }
 
 async function abrir() {
   mkdirSync(REGISTROS, { recursive: true });
   try {
-    const { url } = JSON.parse(readFileSync(ABIERTO, "utf8")) as { url: string };
-    if (await responde(url)) { di("SOREN ya estaba abierto. Lo muestro en el navegador."); navegar(url); return; }
+    // Se guarda solo el puerto: lo que diga el archivo nunca lleva a otra dirección.
+    const { puerto } = JSON.parse(readFileSync(ABIERTO, "utf8")) as { puerto: number };
+    if (Number.isInteger(puerto) && puerto >= PUERTO && puerto < PUERTO + 20 && await responde(puerto)) { di("SOREN ya estaba abierto. Lo muestro en el navegador."); navegar(local(puerto)); return; }
   } catch { /* No estaba abierto. */ }
 
   const ajustes: Ajustes = existsSync(AJUSTES) ? JSON.parse(readFileSync(AJUSTES, "utf8")) as Ajustes : { clave: randomBytes(24).toString("hex"), claveSegundoFactor: randomBytes(32).toString("hex"), preparada: false, portal: null };
@@ -95,7 +99,7 @@ async function abrir() {
   for (const s of ["SIGINT", "SIGTERM", "SIGHUP", "SIGBREAK"] as const) if (s !== "SIGBREAK" || WINDOWS) process.on(s, () => void cerrar(0));
 
   try {
-    const url = `postgres://soren:${ajustes.clave}@127.0.0.1:${await abrirMotor()}/soren`, puerto = await puertoWeb(), direccion = `http://localhost:${puerto}`;
+    const url = `postgres://soren:${ajustes.clave}@127.0.0.1:${await abrirMotor()}/soren`, puerto = await puertoWeb(), direccion = local(puerto);
     const { NODE_ENV: _, ...limpio } = process.env;
     const env: NodeJS.ProcessEnv = { ...limpio, NODE_ENV: "development", AMBIENTE: "desarrollo", SUPERFICIE: "ambas", REGISTRO_NIVEL: "aviso", DATABASE_URL: url, URL_GESTION: direccion, URL_PORTAL: direccion, PORT: String(puerto), HOSTNAME: "127.0.0.1",
       CLAVE_SEGUNDO_FACTOR: ajustes.claveSegundoFactor, ALMACEN: "disco", ALMACEN_DIRECTORIO: join(DATOS, "almacen"), MIGRACIONES: join(PROGRAMA, "migraciones"), SOREN_IDENTIDAD: join(PROGRAMA, "identidad.json") };
@@ -114,8 +118,8 @@ async function abrir() {
       closeSync(salida); procesos.push(p);
       p.on("exit", () => { if (cerrando) return; di(); di(`SOREN se detuvo (${nombre}). Copia esto y envíaselo a Claude:`); console.log(cola(`${nombre}.log`)); void cerrar(1); });
     }
-    for (let i = 0; !await responde(direccion); i++) { if (i > 90) throw new Falla(`SOREN no respondió.\n${cola("soren.log")}`); await pausa(500); }
-    guardar(ABIERTO, { url: direccion });
+    for (let i = 0; !await responde(puerto); i++) { if (i > 90) throw new Falla(`SOREN no respondió.\n${cola("soren.log")}`); await pausa(500); }
+    guardar(ABIERTO, { puerto });
     // Los programas de versiones anteriores ya no se usan. Los datos están en otra carpeta y no se tocan.
     const versiones = join(CASA, "programa");
     if (dirname(PROGRAMA) === versiones) for (const v of readdirSync(versiones)) if (join(versiones, v) !== PROGRAMA) try { rmSync(join(versiones, v), { recursive: true, force: true }); } catch { /* En uso: quedará para la próxima. */ }
