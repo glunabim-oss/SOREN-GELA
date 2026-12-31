@@ -9,8 +9,10 @@ import { listarDocumentos } from "@/modulos/documentos";
 import { contarComentarios } from "@/modulos/elementos";
 import { flujoCaja, listarCobros, listarCuotas, listarGastos, listarLiquidaciones, type FilaParte } from "@/modulos/finanzas";
 import { listarPersonas, puede, type Actor } from "@/modulos/nucleo";
+import { puedeCompartir, vistasDe } from "@/modulos/vistas";
+import { VALOR_OCULTO } from "@/dominio/vistas";
 import { entregablesDe, fasesPorProyecto, listarProyectos, listarTareas, planDe, type FilaTarea } from "@/modulos/operaciones";
-import type { Columna, DatosTablero, Fila, Grupo, Opcion, Pedido, Valor } from "./tipos";
+import { claveDe, type Columna, type DatosTablero, type Fila, type Grupo, type Opcion, type Pedido, type SinVistas, type Valor } from "./tipos";
 
 /** Un tablero carga sus filas completas para filtrar y sumar en pantalla; si hay más, lo dice. */
 const TOPE = 500;
@@ -29,15 +31,22 @@ const enlaceProyecto = (id: string | null, codigo: string | null, sub = ""): Val
 const DONDE: Record<RegistroColumna, string> = { cliente: "la cartera de clientes", oportunidad: "oportunidades y licitaciones", proyecto: "el Master de proyectos", tarea: "el plan de todos los proyectos y las tareas generales", entregable: "los entregables de todos los proyectos", cuota: "las cuotas de todos los proyectos", gasto: "gastos, rendiciones y gastos fijos" };
 const valorPropio = (v: ValorPropio): Valor => v.usuario_id ? { id: v.usuario_id, t: v.persona ?? "" } : v.numero !== null ? Number(v.numero) : v.opcion_id ?? v.fecha ?? v.si ?? v.texto;
 /** Agrega al tablero las columnas que creó la empresa y sus valores para las filas que ya se van a mostrar. */
-async function conPropias(a: Actor, registro: RegistroColumna, edita: boolean, d: DatosTablero): Promise<DatosTablero> {
+async function conVistas(a: Actor, d: SinVistas): Promise<DatosTablero> {
+  const comparte = puedeCompartir(a, d.id), lista = await vistasDe(a, d.id);
+  // Quien no administra las vistas puede ver menos filas que quien las creó: un filtro no le revela, por ejemplo, el código de un proyecto ajeno.
+  const visibles = (id: string) => { const c = d.columnas.find((x) => x.id === id); return c && (c.tipo === "enlace" || (c.tipo === "opcion" && !c.opciones)) ? new Set(d.filas.map((f) => claveDe(c, f))) : null; };
+  const cubrir = (f: Record<string, string[]>) => Object.fromEntries(Object.entries(f).map(([id, l]) => { const v = visibles(id); return [id, v ? [...new Set(l.map((x) => (v.has(x) ? x : VALOR_OCULTO)))] : l]; }));
+  return { ...d, vistas: { comparte, lista: comparte ? lista : lista.map((v) => (v.equipo ? { ...v, contenido: { ...v.contenido, filtros: cubrir(v.contenido.filtros) } } : v)) } };
+}
+async function conPropias(a: Actor, registro: RegistroColumna, edita: boolean, d: SinVistas): Promise<DatosTablero> {
   const todas = await columnasDe(a, registro), administra = !!d.editor && puedeAdministrar(a, registro), activas = todas.filter((c) => !c.archivada);
   const propias = administra || todas.length ? { registro, donde: DONDE[registro], administra, archivadas: todas.filter((c) => c.archivada).map((c) => ({ id: c.id, t: c.titulo })) } : undefined;
-  if (!activas.length) return { ...d, propias };
+  if (!activas.length) return conVistas(a, { ...d, propias });
   const [valores, personas] = await Promise.all([valoresDe(a, registro, d.filas.flatMap((f) => [f.id, ...(f.sub ?? []).map((s) => s.id)])), activas.some((c) => c.tipo === "persona") ? listarPersonas(a) : []]);
   const enlaces = new Set(activas.filter((c) => c.tipo === "enlace").map((c) => c.id)), por = Map.groupBy(valores, (v) => v.registro_id);
   const completar = (f: Fila): Fila => ({ ...f, celdas: { ...f.celdas, ...Object.fromEntries((por.get(f.id) ?? []).map((v) => [v.columna_id, enlaces.has(v.columna_id) ? { t: v.texto!.replace(/^https?:\/\/(www\.)?|\/$/g, ""), href: v.texto! } : valorPropio(v)])) }, ...(f.sub && { sub: f.sub.map(completar) }) });
-  return { ...d, propias, filas: d.filas.map(completar), columnas: [...d.columnas, ...activas.map((c): Columna => ({ id: c.id, t: c.titulo, tipo: c.tipo, propia: true, edita, vaciable: true, suma: c.suma, sufijo: c.sufijo ? ` ${c.sufijo}` : undefined,
-    opciones: c.tipo === "persona" ? gente(personas) : c.tipo === "estado" ? c.opciones.map((o) => ({ v: o.id, t: o.t, c: colorEtiqueta(o.c), color: o.c, fuera: o.archivada })) : undefined }))] };
+  return conVistas(a, { ...d, propias, filas: d.filas.map(completar), columnas: [...d.columnas, ...activas.map((c): Columna => ({ id: c.id, t: c.titulo, tipo: c.tipo, propia: true, edita, vaciable: true, suma: c.suma, sufijo: c.sufijo ? ` ${c.sufijo}` : undefined,
+    opciones: c.tipo === "persona" ? gente(personas) : c.tipo === "estado" ? c.opciones.map((o) => ({ v: o.id, t: o.t, c: colorEtiqueta(o.c), color: o.c, fuera: o.archivada })) : undefined }))] });
 }
 
 /* ---------- Comercial ---------- */
@@ -179,7 +188,7 @@ const FILTRO_COBRO: Record<string, string> = { por_distribuir: "Por distribuir",
 export async function tableroCobros(a: Actor, f: { situacion?: string; mes?: boolean; q?: string } = {}): Promise<DatosTablero> {
   const situacion = f.situacion && f.situacion in FILTRO_COBRO ? f.situacion : undefined, r = await listarCobros(a, { situacion, desde: f.mes ? `${hoy().slice(0, 7)}-01` : undefined, porPagina: TOPE });
   const de = (c: (typeof r.filas)[number]) => (c.anulado ? "anulado" : c.liquidacion_id ? "distribuido" : "por_distribuir");
-  return {
+  return conVistas(a, {
     id: "cobros", columnaNombre: "Cobro", panel: true, calendario: "fecha", busqueda: f.q, aviso: avisoTope(r), filtro: situacion || f.mes ? { t: [situacion && FILTRO_COBRO[situacion], f.mes && "Este mes"].filter(Boolean).join(", "), quitar: "/finanzas/cobros" } : undefined,
     grupos: [{ id: "por_distribuir", t: "Por distribuir", c: colorDe("por_distribuir") }, { id: "distribuido", t: "Distribuidos", c: colorDe("distribuido") }, { id: "anulado", t: "Anulados", c: colorDe("anulado") }],
     vacio: { t: "No hay cobros", d: "Aquí aparece solo el dinero efectivamente recibido. Se registra desde cada cuota." },
@@ -188,7 +197,7 @@ export async function tableroCobros(a: Actor, f: { situacion?: string; mes?: boo
       { id: "origen", t: "Cuenta o medio", tipo: "texto", ancho: 200 }, { id: "situacion", t: "Distribución", tipo: "estado", opciones: [{ v: "por_distribuir", t: "Por distribuir" }, { v: "distribuido", t: "Distribuido" }, { v: "anulado", t: "Anulado" }] }, { id: "respaldo", t: "Respaldo", tipo: "si", nota: "Comprobante adjunto." }, { id: "anulacion", t: "Motivo de anulación", tipo: "texto", ancho: 220, oculta: true },
     ],
     filas: r.filas.map((c) => ({ id: c.aplicacion_id, nombre: c.referencia, grupo: de(c), cerrada: c.anulado, celdas: { fecha: c.fecha, importe: monto(c.monto, c.moneda), proyecto: enlaceProyecto(c.proyecto_id, c.codigo, "/finanzas"), cuota: c.cuota, cliente: c.cliente, origen: c.origen, situacion: de(c), respaldo: !!c.documento_id, anulacion: c.anulado_motivo } })),
-  };
+  });
 }
 /** Como la liquidación interna de Monday: cada cobro distribuido es una fila y sus participantes, los subelementos. */
 export async function tableroLiquidaciones(a: Actor, f: { pendientes?: boolean } = {}): Promise<DatosTablero> {
@@ -198,7 +207,7 @@ export async function tableroLiquidaciones(a: Actor, f: { pendientes?: boolean }
   const filas: Fila[] = [...Map.groupBy(partes.filas, (x) => x.liquidacion_id)].map(([id, l]) => { const [x] = l as [FilaParte], [c, p] = [suma(l, "corresponde"), suma(l, "liquidado")], situacion = p >= c ? "liquidado" : "por_liquidar";
     return { id, nombre: `${x.codigo} · cuota ${x.cuota}`, detalle: `Acuerdo v${x.acuerdo}`, grupo: situacion, cerrada: p >= c, celdas: celdas(x.base_neta, x.moneda, c, p, { proyecto: enlaceProyecto(x.proyecto_id, x.codigo, "/finanzas"), fecha: x.fecha_cobro, situacion }),
       sub: l.map((y) => ({ id: y.id, nombre: y.participante, grupo: situacion, href: `/finanzas/liquidaciones?elemento=${id}`, celdas: celdas(null, y.moneda, aUnidades(y.corresponde), aUnidades(y.liquidado), { parte: Number(y.porcentaje), situacion: aUnidades(y.liquidado) >= aUnidades(y.corresponde) ? "liquidado" : aUnidades(y.liquidado) > 0n ? "parcial" : "por_liquidar" }) })) }; });
-  return {
+  return conVistas(a, {
     id: "liquidaciones", columnaNombre: "Cobro distribuido", panel: true, filtro: f.pendientes ? { t: "Solo por liquidar", quitar: "/finanzas/liquidaciones" } : undefined, aviso: avisoTope(partes),
     grupos: [{ id: "por_distribuir", t: "Pendientes de distribución", c: colorDe("por_distribuir") }, { id: "por_liquidar", t: "Distribuidos, por liquidar", c: colorDe("por_liquidar") }, { id: "liquidado", t: "Liquidados", c: colorDe("liquidado") }],
     vacio: { t: "No hay liquidaciones", d: "Se generan al distribuir un cobro real según el acuerdo vigente del proyecto." },
@@ -208,7 +217,7 @@ export async function tableroLiquidaciones(a: Actor, f: { pendientes?: boolean }
       { id: "corresponde", t: "Corresponde", tipo: "dinero", suma: true }, { id: "liquidado", t: "Liquidado", tipo: "dinero", suma: true, nota: "Pagado efectivamente a participantes." }, { id: "pendiente", t: "Pendiente", tipo: "dinero", suma: true },
     ],
     filas: [...(f.pendientes ? [] : cobros.filas.map((c): Fila => ({ id: c.aplicacion_id, nombre: `${c.codigo} · cuota ${c.cuota}`, detalle: "Neto por calcular al distribuir", grupo: "por_distribuir", celdas: celdas(null, c.moneda, null, null, { proyecto: enlaceProyecto(c.proyecto_id, c.codigo, "/finanzas"), fecha: c.fecha, situacion: "por_distribuir" }) }))), ...filas.filter((x) => !f.pendientes || x.grupo === "por_liquidar")],
-  };
+  });
 }
 export type TipoGasto = "proyecto" | "fijo" | "rendicion";
 export const NOMBRE_GASTO: Record<TipoGasto, string> = { proyecto: "Gasto de proyecto", fijo: "Gasto fijo", rendicion: "Rendición por reembolsar" };
@@ -230,12 +239,12 @@ export async function tableroGastos(a: Actor, tipo?: TipoGasto, f: { q?: string 
 export async function tableroCaja(a: Actor, f: { desde: string; hasta: string }): Promise<DatosTablero> {
   const { movimientos: r } = await flujoCaja(a, { ...f, porPagina: TOPE });
   const mes = new Intl.DateTimeFormat("es-CL", { month: "long", year: "numeric", timeZone: "UTC" }), nombre = (m: string) => { const t = mes.format(new Date(`${m}-01T00:00:00Z`)); return t[0]!.toUpperCase() + t.slice(1); };
-  return {
+  return conVistas(a, {
     id: "caja", columnaNombre: "Movimiento", aviso: avisoTope(r), vacio: { t: "Sin movimientos efectivos en este período", d: "La caja se arma con cobros, liquidaciones y gastos ya efectuados." },
     grupos: [...new Set(r.filas.map((m) => m.fecha.slice(0, 7)))].map((m, i) => ({ id: m, t: nombre(m), c: PALETA[i % PALETA.length]! })),
     columnas: [{ id: "origen", t: "Origen", tipo: "estado", ancho: 130, opciones: [{ v: "cobro", t: "Cobro" }, { v: "liquidacion", t: "Liquidación" }, { v: "gasto", t: "Gasto" }] }, { id: "fecha", t: "Fecha", tipo: "fecha" }, { id: "ingreso", t: "Ingreso", tipo: "dinero", suma: true }, { id: "egreso", t: "Egreso", tipo: "dinero", suma: true }, { id: "neto", t: "Diferencia", tipo: "dinero", suma: true }, { id: "referencia", t: "Comprobante", tipo: "texto" }, { id: "proyecto", t: "Proyecto", tipo: "enlace", ancho: 120 }],
     filas: r.filas.map((m) => { const u = aUnidades(m.importe); return { id: `${m.origen}:${m.id}`, nombre: m.detalle, grupo: m.fecha.slice(0, 7), celdas: { origen: m.origen, fecha: m.fecha, ingreso: u > 0n ? monto(m.importe, m.moneda) : null, egreso: u < 0n ? { m: m.moneda, v: aTexto(-u) } : null, neto: monto(m.importe, m.moneda), referencia: m.referencia, proyecto: enlaceProyecto(m.proyecto_id, m.codigo) } }; }),
-  };
+  });
 }
 
 /* ---------- Documentos ---------- */
@@ -243,10 +252,10 @@ export async function tableroDocumentos(a: Actor, f: { q?: string } = {}): Promi
   const r = await listarDocumentos(a, { porPagina: TOPE });
   const plural: Record<string, string> = { documento: "Documentos", plano: "Planos", modelo: "Modelos BIM", contrato: "Contratos", presupuesto: "Presupuestos", respaldo: "Respaldos", otro: "Otros" };
   const tam = (b: string | null) => { const n = Number(b ?? 0); return n < 1024 ? `${n} B` : n < 1_048_576 ? `${Math.round(n / 1024)} KB` : `${(n / 1_048_576).toFixed(1).replace(".", ",")} MB`; };
-  return {
+  return conVistas(a, {
     id: "documentos", columnaNombre: "Documento", busqueda: f.q, aviso: avisoTope(r), vacio: { t: "Sin documentos", d: "Se suben desde cada proyecto u oportunidad." },
     grupos: Object.entries(plural).map(([id, t], i) => ({ id, t, c: PALETA[i % PALETA.length]! })),
     columnas: [{ id: "origen", t: "Pertenece a", tipo: "enlace", ancho: 230 }, { id: "version", t: "Versión", tipo: "texto", ancho: 90 }, { id: "archivo", t: "Archivo", tipo: "texto", ancho: 230 }, { id: "peso", t: "Tamaño", tipo: "texto", ancho: 100 }, { id: "fecha", t: "Actualizado", tipo: "fecha" }, { id: "autor", t: "Autor", tipo: "opcion", ancho: 170 }, { id: "ambito", t: "Acceso", tipo: "opcion", ancho: 150, opciones: [{ v: "proyecto", t: "Equipo del proyecto" }, { v: "comercial", t: "Comercial" }, { v: "finanzas", t: "Solo Finanzas" }] }],
     filas: r.filas.map((d) => ({ id: d.id, nombre: d.titulo, grupo: d.categoria in plural ? d.categoria : "otro", externo: true, href: d.enlace ?? `/api/documentos/${d.version_id}`, celdas: { origen: d.proyecto_id ? { t: d.codigo!, href: `/proyectos/${d.proyecto_id}/documentos` } : { t: d.oportunidad ?? "", href: `/comercial/oportunidades?elemento=${d.oportunidad_id}` }, version: d.version ? `v${d.version}` : null, archivo: d.enlace ? "Enlace externo" : d.nombre_archivo, peso: d.enlace ? null : tam(d.bytes), fecha: new Date(d.fecha).toLocaleDateString("en-CA", { timeZone: "America/Santiago" }), autor: d.autor, ambito: d.ambito } })),
-  };
+  });
 }

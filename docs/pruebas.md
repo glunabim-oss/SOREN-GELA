@@ -8,6 +8,7 @@ Cada archivo de `pruebas/arneses/` protege un riesgo. Usan PostgreSQL real con d
 | Contratos | `contratos`, `contratos-api` | Que lo declarado sea lo que ocurre; que la API responda según su OpenAPI |
 | Persistencia | `persistencia`, `tableros` | Restricciones, transacciones y edición por celda |
 | Columnas propias | `columnas` | Tipos, permisos por área, historial, archivo y cambios simultáneos |
+| Vistas guardadas | `vistas` | Personales y del equipo, permisos, cambios simultáneos y que un filtro no revele registros ajenos |
 | Permisos | `permisos`, `infraestructura` | Roles, organizaciones, proyectos y usuarios de base por proceso |
 | Segundo factor | `segundofactor` | Norma RFC 6238, un solo uso, límite de intentos, sesiones sin factor, cambio y recuperación |
 | Portal | `portal` | Publicaciones, accesos y documentos |

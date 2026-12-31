@@ -16,6 +16,7 @@ import type { Actor } from "@/modulos/nucleo";
 import * as ops from "@/modulos/operaciones";
 import * as portal from "@/modulos/portal";
 import * as sf from "@/modulos/segundofactor";
+import * as vistas from "@/modulos/vistas";
 import { evaluarAlertasTecnicas } from "@/modulos/soporte";
 import { ejecutarSiguiente, encolar, programarPeriodicos } from "@/modulos/trabajos";
 import { PREFIJO_ROLES } from "../comun";
@@ -76,6 +77,12 @@ describe("qué no puede hacer cada proceso", () => {
 });
 
 describe("cada proceso puede hacer todo su trabajo con su propio usuario", () => {
+  it("gestión guarda, cambia y elimina una vista", async () => {
+    await como("gestion", async () => {
+      const c = { forma: "tabla", busqueda: "", filtros: {}, orden: null, agrupar: null, ocultas: [] }, { id } = await vistas.crearVista(admin, "clientes", { nombre: "Prueba", equipo: true }, c);
+      await vistas.guardarVista(admin, id, 1, c); await vistas.actualizarVista(admin, id, { nombre: "Otra" }); await vistas.eliminarVista(admin, id);
+    });
+  });
   it("gestión activa, usa, cambia y restablece un segundo factor", async () => {
     await como("gestion", async () => {
       const correo = `${randomUUID()}@prueba.test`, u = await crearUsuario(admin, { correo, nombre: "Persona", roles: ["colaborador"] }), { token } = await iniciarSesion(correo, u.claveInicial, "127.0.0.1"), { actor } = (await leerSesion(token))!;

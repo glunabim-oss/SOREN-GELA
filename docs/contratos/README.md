@@ -25,3 +25,4 @@ Todo caso de uso que cambia datos o entrega un archivo pasa por `operacion()`, q
 | [soporte](soporte.md) | Estado de la plataforma, supervisión, alertas técnicas y paquete de diagnóstico. | `nucleo`, `consistencia` | 2 |
 | [tableros](tableros.md) | Traduce la edición de una celda al caso de uso que corresponde. No tiene reglas ni escribe datos. | `nucleo`, `columnas`, `comercial`, `finanzas`, `operaciones` | 0 |
 | [trabajos](trabajos.md) | Cola de trabajos en segundo plano y alertas de negocio. | `nucleo`, `identidad`, `incidentes`, `soporte` | 2 |
+| [vistas](vistas.md) | Maneras guardadas de mirar un tablero: filtros, orden, grupos y columnas visibles. | `nucleo` | 4 |

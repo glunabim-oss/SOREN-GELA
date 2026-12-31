@@ -25,6 +25,13 @@ transversal: propuestas, auditoría, idempotencia, importaciones, referencias ex
 - Hay un proyecto por oportunidad como máximo, y un presupuesto aprobado por oportunidad.
 - La referencia a Monday (tablero, elemento y dirección) se guarda aparte del proyecto.
 
+## Vistas guardadas
+
+- `vistas` guarda cómo mirar un tablero: forma, búsqueda, filtros, orden, agrupación y columnas ocultas. No contiene registros ni importes, por eso se elimina de verdad.
+- Es personal o del equipo. El nombre es único entre las del equipo de un tablero y entre las de cada persona.
+- `contenido` es JSON porque describe la pantalla: apunta a columnas de SOREN y propias. Si una desaparece, la vista la ignora, y avisa si filtraba por ella.
+- Una vista nunca amplía el acceso: filtra las filas que el servidor ya autorizó. A quien puede ver menos registros se le oculta el valor de un filtro que no reconoce.
+
 ## Segundo factor
 
 - `segundos_factores` guarda por persona el secreto vigente y, mientras cambia de celular, el nuevo. Ambos cifrados. `codigos_respaldo` guarda solo huellas hechas con clave.

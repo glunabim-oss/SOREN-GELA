@@ -119,6 +119,7 @@ td a.titulo { color: var(--texto); font-weight: 600; text-decoration: none; } td
 .tb-barraH { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .tb-boton, .tb-vistas button { min-height: 34px; padding: 0 var(--e3); border: 0; border-radius: 9px; background: none; color: var(--texto-2); font-size: var(--t-s); cursor: pointer; white-space: nowrap; }
 .tb-boton:hover, .tb-vistas button:hover { background: var(--superficie-2); color: var(--texto); } .tb-boton[data-activo=true] { background: var(--seleccion); color: var(--enlace); font-weight: 600; }
+.tb-vista { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--linea-fuerte); background: var(--superficie); } .tb-vista span { max-width: 22ch; overflow: hidden; text-overflow: ellipsis; } .tb-vista i { font-style: normal; font-size: .8em; } .tb-cambios { display: inline-flex; gap: 4px; }
 .tb-vistas { display: flex; padding: 2px; border: 1px solid var(--linea-fuerte); border-radius: var(--radio); background: var(--superficie); } .tb-vistas button { min-height: 30px; } .tb-vistas [aria-pressed=true] { background: var(--seleccion); color: var(--enlace); font-weight: 600; }
 .tb-buscar input { width: 190px !important; min-height: 34px !important; padding-block: 0 !important; font-size: var(--t-s); }
 .tb-marco { position: relative; overflow: auto; min-width: 0; border: 1px solid var(--linea); border-radius: var(--radio-g); background: var(--superficie); box-shadow: var(--sombra); scroll-padding: 40px 0 0 var(--tb-nombre); }

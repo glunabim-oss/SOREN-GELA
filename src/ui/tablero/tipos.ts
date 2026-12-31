@@ -2,7 +2,9 @@ import type { ColorEtiqueta, RegistroColumna } from "@/dominio/columnas";
 import { aTexto, aUnidades, formatear, type Moneda } from "@/dominio/dinero";
 import { etiqueta } from "@/dominio/estados";
 import { formatearFecha } from "@/dominio/fechas";
+import type { IdTablero } from "@/dominio/vistas";
 import type { Destino } from "@/modulos/tableros";
+import type { Vista } from "@/modulos/vistas";
 
 /** `fuera`: ya no se ofrece, pero hay filas que la conservan. */
 export interface Opcion { v: string; t: string; c?: string; color?: ColorEtiqueta; fuera?: boolean }
@@ -29,8 +31,9 @@ export interface Columna {
 export interface Fila { id: string; nombre: string; detalle?: string; grupo: string; celdas: Record<string, Valor>; href?: string; externo?: boolean; fija?: string; cerrada?: boolean; opciones?: Record<string, Opcion[]>; sub?: Fila[]; comentarios?: number }
 export interface Grupo { id: string; t: string; c: string; agrega?: boolean }
 export interface DatosTablero {
-  /** Identifica las preferencias de vista guardadas en este navegador. */
-  id: string;
+  /** Identifica sus vistas guardadas y las preferencias de este navegador. */
+  id: IdTablero;
+  vistas: { lista: Vista[]; comparte: boolean };
   columnaNombre: string; columnas: Columna[]; grupos: Grupo[]; filas: Fila[];
   /** Clave de los casos de uso que editan sus celdas (src/modulos/tableros.ts). */
   editor?: string; campoNombre?: string;
@@ -43,6 +46,9 @@ export interface DatosTablero {
   propias?: Propias;
   busqueda?: string; filtro?: { t: string; quitar: string }; aviso?: string; vacio?: { t: string; d: string };
 }
+
+/** Un tablero antes de agregarle las vistas guardadas de quien lo abre. */
+export type SinVistas = Omit<DatosTablero, "vistas">;
 
 export const persona = (v: Valor) => (v && typeof v === "object" && "id" in v ? v : null);
 export const dinero = (v: Valor) => (v && typeof v === "object" && "m" in v ? v : null);
