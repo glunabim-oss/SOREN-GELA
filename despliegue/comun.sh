@@ -1,3 +1,4 @@
+# shellcheck shell=bash
 # Funciones compartidas por los guiones. Respetan COMPOSE_PROJECT_NAME y COMPOSE_ENV_FILES, para operar también el ambiente de revisión.
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")"; umask 077

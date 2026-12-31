@@ -12,7 +12,7 @@ en() { docker run --rm --network none --entrypoint sh "soren:$1" -c "$2"; }
 nuevas="$(comm -13 <(en "$destino" 'ls migraciones | grep "\.sql$"' | sort) <(en "$actual" 'ls migraciones | grep "\.sql$"' | sort))"
 if [ -n "$nuevas" ]; then
   echo "Migraciones que quedan aplicadas:"; echo "$nuevas"
-  incompatibles="$(en "$actual" "cd migraciones && grep -l '^-- *incompatible:' $(echo $nuevas) || true")"
+  incompatibles="$(en "$actual" "cd migraciones && grep -l '^-- *incompatible:' ${nuevas//$'\n'/ } || true")"
   if [ -n "$incompatibles" ]; then echo "$destino no puede trabajar con la base actual por: $incompatibles. Sigue docs/procedimientos/restauracion.md; restaurar pierde lo registrado después del respaldo." >&2; exit 1; fi
 fi
 export VERSION="$destino" REVISION="$revision"

@@ -153,7 +153,7 @@ export async function rastrear(a: Actor, codigo: string) {
   exigir(a, "soporte.diagnosticar");
   const c = codigo.trim().toLowerCase();
   if (!/^[\w-]{8,64}$/.test(c)) return null;
-  const patron = `${c.replace(/_/g, "\\_")}%`;
+  const patron = `${c.replace(/[\\%_]/g, "\\$&")}%`;
   return {
     eventos: await filas<{ id: string; momento: string; operacion: string | null; accion: string; entidad: string; actor_tipo: string; correlacion: string }>(sql`select id, creado_en as momento, operacion, accion, entidad, actor_tipo, correlacion from auditoria where correlacion like ${patron} and organizacion_id = ${a.organizacionId} order by creado_en limit 100`),
     trabajos: await filas<{ id: string; tipo: string; estado: string; numero: number | null; inicio: string | null; fin: string | null; resultado: string | null; codigo: string | null; correlacion: string }>(sql`select coalesce(i.id, j.id) as id, j.tipo, j.estado, i.numero, i.inicio, i.fin, i.resultado, i.codigo_error as codigo, j.correlacion from trabajos j left join trabajo_intentos i on i.trabajo_id = j.id

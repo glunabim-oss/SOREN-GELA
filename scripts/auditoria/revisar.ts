@@ -72,7 +72,7 @@ const SECRETOS: [string, RegExp][] = [
   ["Clave privada", /-----BEGIN [A-Z ]*PRIVATE KEY-----/g], ["Clave de AWS", /\bAKIA[0-9A-Z]{16}\b/g], ["Token de GitHub", /\bgh[pousr]_[A-Za-z0-9]{30,}\b/g], ["Token de Slack", /\bxox[abprs]-[A-Za-z0-9-]{10,}/g], ["JWT", /\beyJ[\w-]{10,}\.[\w-]{10,}\.[\w-]{10,}/g],
   ["Credencial de SOREN", /\bsoren_[0-9a-f]{12}_[\w-]{20,}/g], ["Webhook", /https:\/\/hooks\.[a-z.]+\/services\/\w+/g], ["Conexión con clave", /postgres(?:ql)?:\/\/[^\s:"'`$]+:(?!soren@|secreta@|clave-secreta@)[^\s@"'`$]+@/g], ["Variable con valor", /^\s*(?:[A-Z_]*(?:PASSWORD|SECRET|TOKEN|SECRET_ACCESS_KEY))=(?!\s*$)(?!["']?\$)[^\s#]{8,}/gm],
 ];
-export const secretos = (): Hallazgo[] => archivos.filter((r) => !/package-lock\.json|\.(woff2|png)$/.test(r)).flatMap((r) => SECRETOS.flatMap(([n, re]) => coincidencias(r, re).map(({ donde }) => ({ control: "secretos", prioridad: "alta" as const, donde, evidencia: `${n} (valor no mostrado)`, impacto: "Una credencial publicada debe darse por comprometida.", cierre: "Revocarla, quitarla y revisar el historial de git." }))));
+export const secretos = (): Hallazgo[] => archivos.filter((r) => !/(?:^package-lock\.json|\.woff2|\.png)$/.test(r)).flatMap((r) => SECRETOS.flatMap(([n, re]) => coincidencias(r, re).map(({ donde }) => ({ control: "secretos", prioridad: "alta" as const, donde, evidencia: `${n} (valor no mostrado)`, impacto: "Una credencial publicada debe darse por comprometida.", cierre: "Revocarla, quitarla y revisar el historial de git." }))));
 
 const LICENCIAS = /^(MIT|ISC|0BSD|Apache-2\.0|BSD-[23]-Clause|CC-BY-4\.0|LGPL-3\.0-or-later|MPL-2\.0|BlueOak-1\.0\.0|CC0-1\.0|Python-2\.0)$/;
 export function licencias(): Hallazgo[] {
