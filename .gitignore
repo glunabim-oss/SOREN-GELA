@@ -1,0 +1,15 @@
+node_modules/
+.next/
+dist/
+.env
+.env.*
+!.env.example
+*.tsbuildinfo
+next-env.d.ts
+/almacen/
+/respaldos/
+/importaciones/
+/despliegue/respaldos/
+/despliegue/importaciones/
+/auditoria/
+/despliegue/.estado/

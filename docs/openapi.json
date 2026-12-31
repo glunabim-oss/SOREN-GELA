@@ -1,0 +1,2694 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "SOREN API",
+    "version": "0.1.0",
+    "description": "Mismos casos de uso y reglas que la interfaz. Los alcances de un servicio excluyen aprobar, adjudicar, registrar cobros, liquidar, publicar y administrar."
+  },
+  "servers": [
+    {
+      "url": "/api/v1"
+    }
+  ],
+  "security": [
+    {
+      "credencial": []
+    }
+  ],
+  "paths": {
+    "/yo": {
+      "get": {
+        "operationId": "consultar.Actor",
+        "summary": "Identidad y alcance de la credencial",
+        "parameters": [
+          {
+            "name": "X-Solicitud",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^[\\w-]{8,64}$"
+            },
+            "description": "Identificador propio de quien llama. Queda en el registro técnico junto a la correlación de SOREN."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Correcto",
+            "headers": {
+              "X-Correlacion": {
+                "description": "Código para rastrear la solicitud.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Actor"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "no_autenticado: No hay una sesión o credencial vigente.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "interno: Fallo no previsto. No se guardó nada de esa operación. archivo_ausente: El documento está registrado, pero su archivo no aparece en el almacenamiento. permiso_de_base: El proceso intentó algo que su usuario de base de datos no tiene permitido.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "base_no_disponible: La base de datos no responde. almacen_no_disponible: El almacenamiento de archivos no responde. transaccion_rechazada: La base deshizo la operación por competir con otra. Es seguro repetirla. tiempo_agotado: La base tardó demasiado y canceló la operación. espacio_agotado: El servidor no tiene espacio para escribir.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/clientes": {
+      "get": {
+        "operationId": "consultar.Clientes",
+        "summary": "Cartera de clientes",
+        "description": "Requiere el permiso `comercial.leer`.",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "estado",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "pagina",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "X-Solicitud",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^[\\w-]{8,64}$"
+            },
+            "description": "Identificador propio de quien llama. Queda en el registro técnico junto a la correlación de SOREN."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Correcto",
+            "headers": {
+              "X-Correlacion": {
+                "description": "Código para rastrear la solicitud.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Clientes"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "no_autenticado: No hay una sesión o credencial vigente.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "sin_permiso: El actor no tiene el permiso necesario.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "interno: Fallo no previsto. No se guardó nada de esa operación. archivo_ausente: El documento está registrado, pero su archivo no aparece en el almacenamiento. permiso_de_base: El proceso intentó algo que su usuario de base de datos no tiene permitido.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "base_no_disponible: La base de datos no responde. almacen_no_disponible: El almacenamiento de archivos no responde. transaccion_rechazada: La base deshizo la operación por competir con otra. Es seguro repetirla. tiempo_agotado: La base tardó demasiado y canceló la operación. espacio_agotado: El servidor no tiene espacio para escribir.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/oportunidades": {
+      "get": {
+        "operationId": "consultar.Oportunidades",
+        "summary": "Oportunidades y licitaciones",
+        "description": "Requiere el permiso `comercial.leer`.",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "estado",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "pagina",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "X-Solicitud",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^[\\w-]{8,64}$"
+            },
+            "description": "Identificador propio de quien llama. Queda en el registro técnico junto a la correlación de SOREN."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Correcto",
+            "headers": {
+              "X-Correlacion": {
+                "description": "Código para rastrear la solicitud.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Oportunidades"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "no_autenticado: No hay una sesión o credencial vigente.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "sin_permiso: El actor no tiene el permiso necesario.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "interno: Fallo no previsto. No se guardó nada de esa operación. archivo_ausente: El documento está registrado, pero su archivo no aparece en el almacenamiento. permiso_de_base: El proceso intentó algo que su usuario de base de datos no tiene permitido.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "base_no_disponible: La base de datos no responde. almacen_no_disponible: El almacenamiento de archivos no responde. transaccion_rechazada: La base deshizo la operación por competir con otra. Es seguro repetirla. tiempo_agotado: La base tardó demasiado y canceló la operación. espacio_agotado: El servidor no tiene espacio para escribir.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/proyectos": {
+      "get": {
+        "operationId": "consultar.Proyectos",
+        "summary": "Proyectos visibles",
+        "description": "Requiere el permiso `proyectos.leer`.",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "estado",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "pagina",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "X-Solicitud",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^[\\w-]{8,64}$"
+            },
+            "description": "Identificador propio de quien llama. Queda en el registro técnico junto a la correlación de SOREN."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Correcto",
+            "headers": {
+              "X-Correlacion": {
+                "description": "Código para rastrear la solicitud.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Proyectos"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "no_autenticado: No hay una sesión o credencial vigente.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "sin_permiso: El actor no tiene el permiso necesario.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "interno: Fallo no previsto. No se guardó nada de esa operación. archivo_ausente: El documento está registrado, pero su archivo no aparece en el almacenamiento. permiso_de_base: El proceso intentó algo que su usuario de base de datos no tiene permitido.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "base_no_disponible: La base de datos no responde. almacen_no_disponible: El almacenamiento de archivos no responde. transaccion_rechazada: La base deshizo la operación por competir con otra. Es seguro repetirla. tiempo_agotado: La base tardó demasiado y canceló la operación. espacio_agotado: El servidor no tiene espacio para escribir.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/proyectos/{id}": {
+      "get": {
+        "operationId": "consultar.Proyecto",
+        "summary": "Ficha de un proyecto",
+        "description": "Requiere el permiso `proyectos.leer`.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-Solicitud",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^[\\w-]{8,64}$"
+            },
+            "description": "Identificador propio de quien llama. Queda en el registro técnico junto a la correlación de SOREN."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Correcto",
+            "headers": {
+              "X-Correlacion": {
+                "description": "Código para rastrear la solicitud.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Proyecto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "no_autenticado: No hay una sesión o credencial vigente.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "sin_permiso: El actor no tiene el permiso necesario.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "no_encontrado: El registro no existe o el actor no puede verlo. No se distingue entre ambos.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "interno: Fallo no previsto. No se guardó nada de esa operación. archivo_ausente: El documento está registrado, pero su archivo no aparece en el almacenamiento. permiso_de_base: El proceso intentó algo que su usuario de base de datos no tiene permitido.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "base_no_disponible: La base de datos no responde. almacen_no_disponible: El almacenamiento de archivos no responde. transaccion_rechazada: La base deshizo la operación por competir con otra. Es seguro repetirla. tiempo_agotado: La base tardó demasiado y canceló la operación. espacio_agotado: El servidor no tiene espacio para escribir.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/proyectos/{id}/tareas": {
+      "get": {
+        "operationId": "consultar.Plan",
+        "summary": "Fases y tareas",
+        "description": "Requiere el permiso `proyectos.leer`.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-Solicitud",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^[\\w-]{8,64}$"
+            },
+            "description": "Identificador propio de quien llama. Queda en el registro técnico junto a la correlación de SOREN."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Correcto",
+            "headers": {
+              "X-Correlacion": {
+                "description": "Código para rastrear la solicitud.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Plan"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "no_autenticado: No hay una sesión o credencial vigente.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "sin_permiso: El actor no tiene el permiso necesario.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "no_encontrado: El registro no existe o el actor no puede verlo. No se distingue entre ambos.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "interno: Fallo no previsto. No se guardó nada de esa operación. archivo_ausente: El documento está registrado, pero su archivo no aparece en el almacenamiento. permiso_de_base: El proceso intentó algo que su usuario de base de datos no tiene permitido.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "base_no_disponible: La base de datos no responde. almacen_no_disponible: El almacenamiento de archivos no responde. transaccion_rechazada: La base deshizo la operación por competir con otra. Es seguro repetirla. tiempo_agotado: La base tardó demasiado y canceló la operación. espacio_agotado: El servidor no tiene espacio para escribir.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "operaciones.crearTarea",
+        "summary": "Crear una tarea",
+        "description": "Requiere el permiso `tareas.editar`.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 200
+            },
+            "description": "Repetir la misma petición devuelve la primera respuesta sin repetir el efecto. Se recuerda 7 días."
+          },
+          {
+            "name": "X-Solicitud",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^[\\w-]{8,64}$"
+            },
+            "description": "Identificador propio de quien llama. Queda en el registro técnico junto a la correlación de SOREN."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TareaNueva"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Correcto",
+            "headers": {
+              "X-Correlacion": {
+                "description": "Código para rastrear la solicitud.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TareaCreada"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "validacion: Un dato falta o no es válido. numero_invalido: Un importe o porcentaje no es un número admitido. decimales_invalidos: El importe tiene más decimales que su moneda. falta_idempotencia: La escritura no incluye Idempotency-Key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "no_autenticado: No hay una sesión o credencial vigente.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "sin_permiso: El actor no tiene el permiso necesario.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "no_encontrado: El registro no existe o el actor no puede verlo. No se distingue entre ambos.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "conflicto: Choca con un registro existente: código, referencia, RUT o nombre repetido.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "cuerpo_excesivo: El cuerpo supera el tamaño admitido.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "regla_negocio: La operación no se permite en la situación actual del registro. transicion_invalida: El registro no puede pasar de su estado actual al pedido. dependencia_pendiente: La tarea requiere otra que no ha terminado. subtareas_abiertas: La tarea tiene subtareas sin resolver. tareas_abiertas: El proyecto tiene tareas sin resolver y no puede terminarse. presupuesto_vencido: El presupuesto venció y falta confirmar que se acepta igualmente. conversion_no_disponible: No hay conversión definida entre esas monedas. sin_acuerdo: El proyecto no tiene acuerdo de reparto vigente en la fecha del cobro. porcentajes_incompletos: Los porcentajes no suman 100 %. cobro_distribuido: El cobro ya se distribuyó y no se puede anular desde la interfaz. limite_reintentos: El trabajo ya se reintentó a mano el máximo de veces.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "interno: Fallo no previsto. No se guardó nada de esa operación. archivo_ausente: El documento está registrado, pero su archivo no aparece en el almacenamiento. permiso_de_base: El proceso intentó algo que su usuario de base de datos no tiene permitido.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "base_no_disponible: La base de datos no responde. almacen_no_disponible: El almacenamiento de archivos no responde. transaccion_rechazada: La base deshizo la operación por competir con otra. Es seguro repetirla. tiempo_agotado: La base tardó demasiado y canceló la operación. espacio_agotado: El servidor no tiene espacio para escribir.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/proyectos/{id}/cuotas": {
+      "get": {
+        "operationId": "consultar.Cuotas",
+        "summary": "Cuotas pactadas y su cobro",
+        "description": "Requiere el permiso `finanzas.leer`.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-Solicitud",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^[\\w-]{8,64}$"
+            },
+            "description": "Identificador propio de quien llama. Queda en el registro técnico junto a la correlación de SOREN."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Correcto",
+            "headers": {
+              "X-Correlacion": {
+                "description": "Código para rastrear la solicitud.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Cuotas"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "no_autenticado: No hay una sesión o credencial vigente.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "sin_permiso: El actor no tiene el permiso necesario.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "no_encontrado: El registro no existe o el actor no puede verlo. No se distingue entre ambos.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "interno: Fallo no previsto. No se guardó nada de esa operación. archivo_ausente: El documento está registrado, pero su archivo no aparece en el almacenamiento. permiso_de_base: El proceso intentó algo que su usuario de base de datos no tiene permitido.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "base_no_disponible: La base de datos no responde. almacen_no_disponible: El almacenamiento de archivos no responde. transaccion_rechazada: La base deshizo la operación por competir con otra. Es seguro repetirla. tiempo_agotado: La base tardó demasiado y canceló la operación. espacio_agotado: El servidor no tiene espacio para escribir.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/proyectos/{id}/finanzas": {
+      "get": {
+        "operationId": "consultar.Finanzas",
+        "summary": "Resumen financiero",
+        "description": "Requiere el permiso `finanzas.leer`.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-Solicitud",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^[\\w-]{8,64}$"
+            },
+            "description": "Identificador propio de quien llama. Queda en el registro técnico junto a la correlación de SOREN."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Correcto",
+            "headers": {
+              "X-Correlacion": {
+                "description": "Código para rastrear la solicitud.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Finanzas"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "no_autenticado: No hay una sesión o credencial vigente.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "sin_permiso: El actor no tiene el permiso necesario.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "no_encontrado: El registro no existe o el actor no puede verlo. No se distingue entre ambos.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "interno: Fallo no previsto. No se guardó nada de esa operación. archivo_ausente: El documento está registrado, pero su archivo no aparece en el almacenamiento. permiso_de_base: El proceso intentó algo que su usuario de base de datos no tiene permitido.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "base_no_disponible: La base de datos no responde. almacen_no_disponible: El almacenamiento de archivos no responde. transaccion_rechazada: La base deshizo la operación por competir con otra. Es seguro repetirla. tiempo_agotado: La base tardó demasiado y canceló la operación. espacio_agotado: El servidor no tiene espacio para escribir.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/tareas/{id}": {
+      "patch": {
+        "operationId": "operaciones.cambiarEstadoTarea",
+        "summary": "Cambiar el estado de una tarea",
+        "description": "Requiere el permiso `tareas.editar`.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 200
+            },
+            "description": "Repetir la misma petición devuelve la primera respuesta sin repetir el efecto. Se recuerda 7 días."
+          },
+          {
+            "name": "X-Solicitud",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^[\\w-]{8,64}$"
+            },
+            "description": "Identificador propio de quien llama. Queda en el registro técnico junto a la correlación de SOREN."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EstadoTarea"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Correcto",
+            "headers": {
+              "X-Correlacion": {
+                "description": "Código para rastrear la solicitud.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TareaCambiada"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "validacion: Un dato falta o no es válido. numero_invalido: Un importe o porcentaje no es un número admitido. decimales_invalidos: El importe tiene más decimales que su moneda. falta_idempotencia: La escritura no incluye Idempotency-Key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "no_autenticado: No hay una sesión o credencial vigente.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "sin_permiso: El actor no tiene el permiso necesario.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "no_encontrado: El registro no existe o el actor no puede verlo. No se distingue entre ambos.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "conflicto: Choca con un registro existente: código, referencia, RUT o nombre repetido.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "cuerpo_excesivo: El cuerpo supera el tamaño admitido.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "regla_negocio: La operación no se permite en la situación actual del registro. transicion_invalida: El registro no puede pasar de su estado actual al pedido. dependencia_pendiente: La tarea requiere otra que no ha terminado. subtareas_abiertas: La tarea tiene subtareas sin resolver. tareas_abiertas: El proyecto tiene tareas sin resolver y no puede terminarse. presupuesto_vencido: El presupuesto venció y falta confirmar que se acepta igualmente. conversion_no_disponible: No hay conversión definida entre esas monedas. sin_acuerdo: El proyecto no tiene acuerdo de reparto vigente en la fecha del cobro. porcentajes_incompletos: Los porcentajes no suman 100 %. cobro_distribuido: El cobro ya se distribuyó y no se puede anular desde la interfaz. limite_reintentos: El trabajo ya se reintentó a mano el máximo de veces.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "interno: Fallo no previsto. No se guardó nada de esa operación. archivo_ausente: El documento está registrado, pero su archivo no aparece en el almacenamiento. permiso_de_base: El proceso intentó algo que su usuario de base de datos no tiene permitido.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "base_no_disponible: La base de datos no responde. almacen_no_disponible: El almacenamiento de archivos no responde. transaccion_rechazada: La base deshizo la operación por competir con otra. Es seguro repetirla. tiempo_agotado: La base tardó demasiado y canceló la operación. espacio_agotado: El servidor no tiene espacio para escribir.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/propuestas": {
+      "post": {
+        "operationId": "direccion.crearPropuesta",
+        "summary": "Proponer un cambio que decide una persona",
+        "description": "Requiere el permiso `propuestas.crear`.",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 200
+            },
+            "description": "Repetir la misma petición devuelve la primera respuesta sin repetir el efecto. Se recuerda 7 días."
+          },
+          {
+            "name": "X-Solicitud",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^[\\w-]{8,64}$"
+            },
+            "description": "Identificador propio de quien llama. Queda en el registro técnico junto a la correlación de SOREN."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PropuestaNueva"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Correcto",
+            "headers": {
+              "X-Correlacion": {
+                "description": "Código para rastrear la solicitud.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Propuesta"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "validacion: Un dato falta o no es válido. numero_invalido: Un importe o porcentaje no es un número admitido. decimales_invalidos: El importe tiene más decimales que su moneda. falta_idempotencia: La escritura no incluye Idempotency-Key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "no_autenticado: No hay una sesión o credencial vigente.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "sin_permiso: El actor no tiene el permiso necesario.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "no_encontrado: El registro no existe o el actor no puede verlo. No se distingue entre ambos.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "conflicto: Choca con un registro existente: código, referencia, RUT o nombre repetido.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "cuerpo_excesivo: El cuerpo supera el tamaño admitido.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "regla_negocio: La operación no se permite en la situación actual del registro. transicion_invalida: El registro no puede pasar de su estado actual al pedido. dependencia_pendiente: La tarea requiere otra que no ha terminado. subtareas_abiertas: La tarea tiene subtareas sin resolver. tareas_abiertas: El proyecto tiene tareas sin resolver y no puede terminarse. presupuesto_vencido: El presupuesto venció y falta confirmar que se acepta igualmente. conversion_no_disponible: No hay conversión definida entre esas monedas. sin_acuerdo: El proyecto no tiene acuerdo de reparto vigente en la fecha del cobro. porcentajes_incompletos: Los porcentajes no suman 100 %. cobro_distribuido: El cobro ya se distribuyó y no se puede anular desde la interfaz. limite_reintentos: El trabajo ya se reintentó a mano el máximo de veces.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "interno: Fallo no previsto. No se guardó nada de esa operación. archivo_ausente: El documento está registrado, pero su archivo no aparece en el almacenamiento. permiso_de_base: El proceso intentó algo que su usuario de base de datos no tiene permitido.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "base_no_disponible: La base de datos no responde. almacen_no_disponible: El almacenamiento de archivos no responde. transaccion_rechazada: La base deshizo la operación por competir con otra. Es seguro repetirla. tiempo_agotado: La base tardó demasiado y canceló la operación. espacio_agotado: El servidor no tiene espacio para escribir.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/propuestas/{id}": {
+      "get": {
+        "operationId": "consultar.Propuesta",
+        "summary": "Consultar una propuesta propia",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-Solicitud",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^[\\w-]{8,64}$"
+            },
+            "description": "Identificador propio de quien llama. Queda en el registro técnico junto a la correlación de SOREN."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Correcto",
+            "headers": {
+              "X-Correlacion": {
+                "description": "Código para rastrear la solicitud.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Propuesta"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "no_autenticado: No hay una sesión o credencial vigente.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "no_encontrado: El registro no existe o el actor no puede verlo. No se distingue entre ambos.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "interno: Fallo no previsto. No se guardó nada de esa operación. archivo_ausente: El documento está registrado, pero su archivo no aparece en el almacenamiento. permiso_de_base: El proceso intentó algo que su usuario de base de datos no tiene permitido.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "base_no_disponible: La base de datos no responde. almacen_no_disponible: El almacenamiento de archivos no responde. transaccion_rechazada: La base deshizo la operación por competir con otra. Es seguro repetirla. tiempo_agotado: La base tardó demasiado y canceló la operación. espacio_agotado: El servidor no tiene espacio para escribir.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "credencial": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "Credencial de servicio creada en Configuración."
+      }
+    },
+    "schemas": {
+      "Actor": {
+        "type": "object",
+        "properties": {
+          "tipo": {
+            "type": "string",
+            "enum": [
+              "usuario",
+              "servicio"
+            ]
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "nombre": {
+            "type": "string"
+          },
+          "permisos": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "tipo",
+          "id",
+          "nombre",
+          "permisos"
+        ],
+        "additionalProperties": false
+      },
+      "Clientes": {
+        "type": "object",
+        "properties": {
+          "datos": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                },
+                "nombre": {
+                  "type": "string"
+                },
+                "rut": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "razon_social": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "giro": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "estado": {
+                  "type": "string"
+                },
+                "oportunidades": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "proyectos": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "contacto": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "nombre",
+                "rut",
+                "razon_social",
+                "giro",
+                "estado",
+                "oportunidades",
+                "proyectos",
+                "contacto"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "pagina": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "paginas": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "total": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": [
+          "datos",
+          "pagina",
+          "paginas",
+          "total"
+        ],
+        "additionalProperties": false
+      },
+      "Oportunidades": {
+        "type": "object",
+        "properties": {
+          "datos": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                },
+                "nombre": {
+                  "type": "string"
+                },
+                "cliente": {
+                  "type": "string"
+                },
+                "cliente_id": {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                },
+                "estado": {
+                  "type": "string"
+                },
+                "tipo": {
+                  "type": "string"
+                },
+                "es_licitacion": {
+                  "type": "boolean"
+                },
+                "responsable_id": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "responsable": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "origen": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "motivo_perdida": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "cierre_estimado": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "format": "date",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "moneda": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "enum": [
+                        "CLP",
+                        "UF",
+                        "USD"
+                      ]
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "neto": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "pattern": "^-?\\d+(\\.\\d{1,4})?$",
+                      "description": "Importe decimal como texto, para no perder precisión."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "version": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "nombre",
+                "cliente",
+                "cliente_id",
+                "estado",
+                "tipo",
+                "es_licitacion",
+                "responsable_id",
+                "responsable",
+                "origen",
+                "motivo_perdida",
+                "cierre_estimado",
+                "moneda",
+                "neto",
+                "version"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "pagina": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "paginas": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "total": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": [
+          "datos",
+          "pagina",
+          "paginas",
+          "total"
+        ],
+        "additionalProperties": false
+      },
+      "Proyectos": {
+        "type": "object",
+        "properties": {
+          "datos": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                },
+                "codigo": {
+                  "type": "string"
+                },
+                "nombre": {
+                  "type": "string"
+                },
+                "tipo": {
+                  "type": "string"
+                },
+                "estado": {
+                  "type": "string"
+                },
+                "prioridad": {
+                  "type": "string"
+                },
+                "cliente_id": {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                },
+                "cliente": {
+                  "type": "string"
+                },
+                "fase_id": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "fase": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "responsable_id": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "responsable": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "inicio": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "format": "date",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "termino_previsto": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "format": "date",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "tareas": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "completadas": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "atrasadas": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                }
+              },
+              "required": [
+                "id",
+                "codigo",
+                "nombre",
+                "tipo",
+                "estado",
+                "prioridad",
+                "cliente_id",
+                "cliente",
+                "fase_id",
+                "fase",
+                "responsable_id",
+                "responsable",
+                "inicio",
+                "termino_previsto",
+                "tareas",
+                "completadas",
+                "atrasadas"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "pagina": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "paginas": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "total": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": [
+          "datos",
+          "pagina",
+          "paginas",
+          "total"
+        ],
+        "additionalProperties": false
+      },
+      "Proyecto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "codigo": {
+            "type": "string"
+          },
+          "nombre": {
+            "type": "string"
+          },
+          "tipo": {
+            "type": "string"
+          },
+          "cliente": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              },
+              "nombre": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "nombre"
+            ],
+            "additionalProperties": false
+          },
+          "estado": {
+            "type": "string"
+          },
+          "fase": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "prioridad": {
+            "type": "string"
+          },
+          "responsable": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "alcance": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "inicio": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "terminoPrevisto": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "avance": {
+            "type": "object",
+            "properties": {
+              "tareas": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "completadas": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "atrasadas": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              }
+            },
+            "required": [
+              "tareas",
+              "completadas",
+              "atrasadas"
+            ],
+            "additionalProperties": false
+          },
+          "plantilla": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "actualizadoEn": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          }
+        },
+        "required": [
+          "id",
+          "codigo",
+          "nombre",
+          "tipo",
+          "cliente",
+          "estado",
+          "fase",
+          "prioridad",
+          "responsable",
+          "alcance",
+          "inicio",
+          "terminoPrevisto",
+          "avance",
+          "plantilla",
+          "actualizadoEn"
+        ],
+        "additionalProperties": false
+      },
+      "Plan": {
+        "type": "object",
+        "properties": {
+          "fases": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                },
+                "proyectoId": {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                },
+                "orden": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "nombre": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "proyectoId",
+                "orden",
+                "nombre"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "datos": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                },
+                "titulo": {
+                  "type": "string"
+                },
+                "detalle": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "estado": {
+                  "type": "string"
+                },
+                "prioridad": {
+                  "type": "string"
+                },
+                "fase_id": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "padre_id": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "responsable_id": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "responsable": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "inicio": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "format": "date",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "vence": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "format": "date",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "requiere": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  }
+                }
+              },
+              "required": [
+                "id",
+                "titulo",
+                "detalle",
+                "estado",
+                "prioridad",
+                "fase_id",
+                "padre_id",
+                "responsable_id",
+                "responsable",
+                "inicio",
+                "vence",
+                "requiere"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "fases",
+          "datos"
+        ],
+        "additionalProperties": false
+      },
+      "Cuotas": {
+        "type": "object",
+        "properties": {
+          "datos": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                },
+                "numero": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "descripcion": {
+                  "type": "string"
+                },
+                "porcentaje": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "pattern": "^-?\\d+(\\.\\d{1,4})?$",
+                      "description": "Importe decimal como texto, para no perder precisión."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "moneda": {
+                  "type": "string",
+                  "enum": [
+                    "CLP",
+                    "UF",
+                    "USD"
+                  ]
+                },
+                "neto_pactado": {
+                  "type": "string",
+                  "pattern": "^-?\\d+(\\.\\d{1,4})?$",
+                  "description": "Importe decimal como texto, para no perder precisión."
+                },
+                "impuesto_pactado": {
+                  "type": "string",
+                  "pattern": "^-?\\d+(\\.\\d{1,4})?$",
+                  "description": "Importe decimal como texto, para no perder precisión."
+                },
+                "total_pactado": {
+                  "type": "string",
+                  "pattern": "^-?\\d+(\\.\\d{1,4})?$",
+                  "description": "Importe decimal como texto, para no perder precisión."
+                },
+                "cobrado": {
+                  "type": "string",
+                  "pattern": "^-?\\d+(\\.\\d{1,4})?$",
+                  "description": "Importe decimal como texto, para no perder precisión."
+                },
+                "fecha_prevista": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "format": "date",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "anulada_en": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "proyecto_id": {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                },
+                "codigo": {
+                  "type": "string"
+                },
+                "proyecto": {
+                  "type": "string"
+                },
+                "cliente": {
+                  "type": "string"
+                },
+                "cliente_id": {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                },
+                "estado": {
+                  "type": "string"
+                },
+                "pendiente": {
+                  "type": "string",
+                  "pattern": "^-?\\d+(\\.\\d{1,4})?$",
+                  "description": "Importe decimal como texto, para no perder precisión."
+                }
+              },
+              "required": [
+                "id",
+                "numero",
+                "descripcion",
+                "porcentaje",
+                "moneda",
+                "neto_pactado",
+                "impuesto_pactado",
+                "total_pactado",
+                "cobrado",
+                "fecha_prevista",
+                "anulada_en",
+                "proyecto_id",
+                "codigo",
+                "proyecto",
+                "cliente",
+                "cliente_id",
+                "estado",
+                "pendiente"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "pagina": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "paginas": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "total": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": [
+          "datos",
+          "pagina",
+          "paginas",
+          "total"
+        ],
+        "additionalProperties": false
+      },
+      "Finanzas": {
+        "type": "object",
+        "properties": {
+          "presupuesto": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "moneda": {
+                    "type": "string",
+                    "enum": [
+                      "CLP",
+                      "UF",
+                      "USD"
+                    ]
+                  },
+                  "neto": {
+                    "type": "string",
+                    "pattern": "^-?\\d+(\\.\\d{1,4})?$",
+                    "description": "Importe decimal como texto, para no perder precisión."
+                  },
+                  "impuesto": {
+                    "type": "string",
+                    "pattern": "^-?\\d+(\\.\\d{1,4})?$",
+                    "description": "Importe decimal como texto, para no perder precisión."
+                  },
+                  "total": {
+                    "type": "string",
+                    "pattern": "^-?\\d+(\\.\\d{1,4})?$",
+                    "description": "Importe decimal como texto, para no perder precisión."
+                  },
+                  "version": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  }
+                },
+                "required": [
+                  "moneda",
+                  "neto",
+                  "impuesto",
+                  "total",
+                  "version",
+                  "id"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "cuotas": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "moneda": {
+                  "type": "string",
+                  "enum": [
+                    "CLP",
+                    "UF",
+                    "USD"
+                  ]
+                },
+                "pactado": {
+                  "type": "string",
+                  "pattern": "^-?\\d+(\\.\\d{1,4})?$",
+                  "description": "Importe decimal como texto, para no perder precisión."
+                },
+                "cobrado": {
+                  "type": "string",
+                  "pattern": "^-?\\d+(\\.\\d{1,4})?$",
+                  "description": "Importe decimal como texto, para no perder precisión."
+                },
+                "pendiente": {
+                  "type": "string",
+                  "pattern": "^-?\\d+(\\.\\d{1,4})?$",
+                  "description": "Importe decimal como texto, para no perder precisión."
+                }
+              },
+              "required": [
+                "moneda",
+                "pactado",
+                "cobrado",
+                "pendiente"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "reparto": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "moneda": {
+                  "type": "string",
+                  "enum": [
+                    "CLP",
+                    "UF",
+                    "USD"
+                  ]
+                },
+                "corresponde": {
+                  "type": "string",
+                  "pattern": "^-?\\d+(\\.\\d{1,4})?$",
+                  "description": "Importe decimal como texto, para no perder precisión."
+                },
+                "liquidado": {
+                  "type": "string",
+                  "pattern": "^-?\\d+(\\.\\d{1,4})?$",
+                  "description": "Importe decimal como texto, para no perder precisión."
+                }
+              },
+              "required": [
+                "moneda",
+                "corresponde",
+                "liquidado"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "gastos": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "moneda": {
+                  "type": "string",
+                  "enum": [
+                    "CLP",
+                    "UF",
+                    "USD"
+                  ]
+                },
+                "pagado": {
+                  "type": "string",
+                  "pattern": "^-?\\d+(\\.\\d{1,4})?$",
+                  "description": "Importe decimal como texto, para no perder precisión."
+                },
+                "pendiente": {
+                  "type": "string",
+                  "pattern": "^-?\\d+(\\.\\d{1,4})?$",
+                  "description": "Importe decimal como texto, para no perder precisión."
+                }
+              },
+              "required": [
+                "moneda",
+                "pagado",
+                "pendiente"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "presupuesto",
+          "cuotas",
+          "reparto",
+          "gastos"
+        ],
+        "additionalProperties": false
+      },
+      "TareaNueva": {
+        "type": "object",
+        "properties": {
+          "titulo": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 300
+          },
+          "detalle": {
+            "type": "string"
+          },
+          "faseId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "padreId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "responsableId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "inicio": {
+            "type": "string",
+            "format": "date",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+          },
+          "vence": {
+            "type": "string",
+            "format": "date",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+          },
+          "prioridad": {
+            "type": "string",
+            "enum": [
+              "baja",
+              "media",
+              "alta",
+              "critica"
+            ]
+          },
+          "requiere": {
+            "maxItems": 30,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          }
+        },
+        "required": [
+          "titulo"
+        ]
+      },
+      "TareaCreada": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "proyectoId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "titulo": {
+            "type": "string"
+          },
+          "estado": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "proyectoId",
+          "titulo",
+          "estado"
+        ],
+        "additionalProperties": {}
+      },
+      "EstadoTarea": {
+        "type": "object",
+        "properties": {
+          "estado": {
+            "type": "string",
+            "enum": [
+              "pendiente",
+              "en_curso",
+              "en_revision",
+              "bloqueada",
+              "completada",
+              "cancelada"
+            ]
+          }
+        },
+        "required": [
+          "estado"
+        ]
+      },
+      "TareaCambiada": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "estado": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "estado"
+        ],
+        "additionalProperties": false
+      },
+      "PropuestaNueva": {
+        "type": "object",
+        "properties": {
+          "tipo": {
+            "type": "string",
+            "enum": [
+              "tarea.crear",
+              "tarea.estado",
+              "tarea.actualizar",
+              "cuota.reprogramar"
+            ]
+          },
+          "datos": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {},
+            "description": "Los de la operación propuesta. tarea.crear: proyectoId y los de una tarea nueva. tarea.estado: tareaId y estado. tarea.actualizar: tareaId, titulo y los demás campos. cuota.reprogramar: cuotaId, fechaPrevista y motivo."
+          },
+          "justificacion": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000
+          }
+        },
+        "required": [
+          "tipo",
+          "datos",
+          "justificacion"
+        ]
+      },
+      "Propuesta": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "tipo": {
+            "type": "string"
+          },
+          "estado": {
+            "type": "string",
+            "enum": [
+              "pendiente",
+              "aprobada",
+              "rechazada"
+            ]
+          },
+          "proyectoId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "justificacion": {
+            "type": "string"
+          },
+          "resolucion": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "tipo",
+          "estado",
+          "proyectoId",
+          "justificacion",
+          "resolucion"
+        ],
+        "additionalProperties": {}
+      },
+      "Error": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "type": "object",
+            "properties": {
+              "codigo": {
+                "type": "string",
+                "enum": [
+                  "validacion",
+                  "numero_invalido",
+                  "decimales_invalidos",
+                  "falta_idempotencia",
+                  "no_autenticado",
+                  "sin_permiso",
+                  "no_encontrado",
+                  "conflicto",
+                  "cuerpo_excesivo",
+                  "regla_negocio",
+                  "transicion_invalida",
+                  "dependencia_pendiente",
+                  "subtareas_abiertas",
+                  "tareas_abiertas",
+                  "presupuesto_vencido",
+                  "conversion_no_disponible",
+                  "sin_acuerdo",
+                  "porcentajes_incompletos",
+                  "cobro_distribuido",
+                  "limite_reintentos",
+                  "demasiados_intentos",
+                  "interno",
+                  "archivo_ausente",
+                  "permiso_de_base",
+                  "base_no_disponible",
+                  "almacen_no_disponible",
+                  "transaccion_rechazada",
+                  "tiempo_agotado",
+                  "espacio_agotado"
+                ]
+              },
+              "mensaje": {
+                "type": "string"
+              },
+              "campos": {
+                "type": "object",
+                "propertyNames": {
+                  "type": "string"
+                },
+                "additionalProperties": {
+                  "type": "string"
+                }
+              },
+              "correlacion": {
+                "type": "string",
+                "description": "Código para rastrear la solicitud con soporte."
+              }
+            },
+            "required": [
+              "codigo",
+              "mensaje",
+              "correlacion"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "error"
+        ],
+        "additionalProperties": false
+      }
+    }
+  }
+}

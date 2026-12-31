@@ -1,0 +1,22 @@
+/* SOREN · tokens visuales GELA. Versión 1.0.0.
+   Procedencia: interfaz de LIV (tokens de color, tipografía y degradado) y logotipo de GELA Engineering Lab.
+   Son una copia propia: SOREN no lee archivos ni servicios de LIV. Uso, contraste y cambios: docs/identidad-visual.md.
+   Este es el único archivo de estilos que declara colores; npm run auditar lo comprueba. */
+@font-face { font-family: "Letra GELA"; font-weight: 400; font-display: swap; src: local("Segoe UI"), local("SegoeUI"), url("../ui/marca/selawik-400.woff2") format("woff2"); }
+@font-face { font-family: "Letra GELA"; font-weight: 600 700; font-display: swap; src: local("Segoe UI Semibold"), local("SegoeUI-Semibold"), url("../ui/marca/selawik-600.woff2") format("woff2"); }
+:root {
+  color-scheme: light;
+  --fondo: #f3f9fe; --superficie: #ffffff; --superficie-2: #e6f1fc; --hundido: #eff5fc;
+  --linea: #dfe9f5; --linea-fuerte: #c9daee;
+  --texto: #0b2147; --texto-2: #2d4368; --texto-3: #566a8a; --rotulo: #3b5886;
+  --acento: #0069fe; --enlace: #0058e0; --cian: #03b3fe; --foco: #0069fe; --sobre-acento: #ffffff;
+  --degradado: linear-gradient(90deg, #0052d6, #0a72e8);
+  --exito: #12805c; --aviso: #8f5300; --aviso-vivo: #e29a1c; --peligro: #b3261e; --info: #0a72e8; --neutro: #667893;
+  --sombra: 0 10px 28px rgb(0 60 140 / .07), 0 1px 2px rgb(0 60 140 / .05); --sombra-hoja: 0 18px 40px rgb(0 60 140 / .14);
+  --e1: 4px; --e2: 8px; --e3: 12px; --e4: 16px; --e5: 24px; --e6: 32px; --e7: 48px;
+  --radio: 11px; --radio-g: 16px; --alto-barra: 68px;
+  --t-xs: .8rem; --t-s: .875rem; --t-m: .95rem; --t-l: 1.125rem; --t-xl: 1.6rem;
+  --letra: "Letra GELA", system-ui, -apple-system, sans-serif;
+  /* Apoyos */
+  --blanco: #ffffff; --marino: #002047; --sombra-base: #003c8c; --dibujo: #0a62f5; --seleccion: #dcebfe; --fondo-aviso: #fdf1dc; --fondo-peligro: #fbe4e2; --fondo-info: #e3effe; --texto-peligro: #8c1d17; --texto-aviso: #6e4000; --fondo-borde: #e2f0fc; --opaco: #000;
+}

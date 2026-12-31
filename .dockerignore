@@ -1,0 +1,12 @@
+.git
+.next
+node_modules
+dist
+almacen
+respaldos
+importaciones
+**/.env
+**/.env.*
+despliegue/respaldos
+despliegue/.estado
+auditoria

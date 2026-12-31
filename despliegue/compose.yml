@@ -1,0 +1,129 @@
+# Producción y revisión usan este archivo con .env distintos. Consumo previsto y procedimientos: docs/despliegue.md
+name: soren
+x-app: &app
+  # Una versión publicada se fija por su digest. «soren:local» es la que se construye a mano para probar.
+  image: ${SOREN_IMAGEN:-soren:local}
+  build: { context: .., args: { SUBIDA_MAXIMA_MB: "${SUBIDA_MAXIMA_MB:-50}" } }
+  restart: unless-stopped
+  init: true
+  read_only: true
+  tmpfs: ["/tmp:size=128m"]
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  pids_limit: 256
+  networks: [interna, salida]
+  logging: &logs { driver: json-file, options: { max-size: 10m, max-file: "5" } }
+x-entorno: &entorno
+  SOREN_IMAGEN: ${SOREN_IMAGEN:-soren:local}
+  AMBIENTE: ${AMBIENTE:?define AMBIENTE (produccion o revision)}
+  URL_GESTION: https://${DOMINIO_GESTION:?define DOMINIO_GESTION}
+  URL_PORTAL: https://${DOMINIO_PORTAL:?define DOMINIO_PORTAL}
+  SUBIDA_MAXIMA_MB: ${SUBIDA_MAXIMA_MB:-50}
+  REGISTRO_NIVEL: ${REGISTRO_NIVEL:-info}
+x-almacen: &almacen
+  ALMACEN: s3
+  S3_ENDPOINT: ${S3_ENDPOINT:?define S3_ENDPOINT}
+  S3_REGION: ${S3_REGION:-auto}
+  S3_BUCKET: ${S3_BUCKET:?define S3_BUCKET}
+  S3_FORCE_PATH_STYLE: ${S3_FORCE_PATH_STYLE:-true}
+x-web: &web
+  <<: *app
+  depends_on: { migrar: { condition: service_completed_successfully } }
+  healthcheck:
+    # Exige la base. Si solo falla el almacén de archivos, SOREN sigue atendiendo y /api/salud responde 503 para el monitoreo.
+    test: [CMD, node, -e, "fetch('http://127.0.0.1:3000/api/salud/listo').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+    interval: 15s
+    timeout: 8s
+    start_period: 30s
+    start_interval: 2s
+  # Tiempo para terminar las solicitudes en curso antes de apagarse.
+  stop_grace_period: 45s
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment: { POSTGRES_USER: soren, POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:?define POSTGRES_PASSWORD}", POSTGRES_DB: soren }
+    volumes: [datos:/var/lib/postgresql/data]
+    networks: [interna]   # sin puerto publicado: solo la ven los contenedores de SOREN
+    healthcheck: { test: [CMD, pg_isready, -U, soren, -d, soren], interval: 5s, retries: 20 }
+    shm_size: 128m
+    mem_limit: 1g
+    logging: *logs
+
+  # Única pieza que usa la clave de administrador. Termina al dejar listos los usuarios.
+  roles:
+    image: postgres:16-alpine
+    restart: "no"
+    command: [psql, -q, -h, postgres, -U, soren, -d, soren, -f, /roles.sql]
+    environment:
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+      CLAVE_BD_MIGRACIONES: ${CLAVE_BD_MIGRACIONES:?ejecuta ./preparar-env.sh}
+      CLAVE_BD_GESTION: ${CLAVE_BD_GESTION:?ejecuta ./preparar-env.sh}
+      CLAVE_BD_WORKER: ${CLAVE_BD_WORKER:?ejecuta ./preparar-env.sh}
+      CLAVE_BD_PORTAL: ${CLAVE_BD_PORTAL:?ejecuta ./preparar-env.sh}
+      CLAVE_BD_RESPALDO: ${CLAVE_BD_RESPALDO:?ejecuta ./preparar-env.sh}
+    volumes: ["./postgres/roles.sql:/roles.sql:ro"]
+    networks: [interna]
+    depends_on: { postgres: { condition: service_healthy } }
+    logging: *logs
+
+  # Dueño de las tablas: solo corre durante la instalación y para los comandos de administración.
+  migrar:
+    <<: *app
+    restart: "no"
+    command: [node, dist/migrar.mjs]
+    environment:
+      <<: *entorno
+      DATABASE_URL: postgres://soren_migraciones:${CLAVE_BD_MIGRACIONES}@postgres:5432/soren
+      ROLES_BD_OBLIGATORIOS: "si"
+    networks: [interna]
+    depends_on: { roles: { condition: service_completed_successfully } }
+
+  gestion:
+    <<: *web
+    environment:
+      <<: [*entorno, *almacen]
+      SUPERFICIE: gestion
+      DATABASE_URL: postgres://soren_gestion:${CLAVE_BD_GESTION}@postgres:5432/soren
+      S3_ACCESS_KEY_ID: ${S3_GESTION_ACCESS_KEY_ID:?credencial con lectura y escritura}
+      S3_SECRET_ACCESS_KEY: ${S3_GESTION_SECRET_ACCESS_KEY:?credencial con lectura y escritura}
+      SOPORTE_TOKEN: ${SOPORTE_TOKEN:-}
+    mem_limit: 768m
+
+  portal:
+    <<: *web
+    environment:
+      <<: [*entorno, *almacen]
+      SUPERFICIE: portal
+      DATABASE_URL: postgres://soren_portal:${CLAVE_BD_PORTAL}@postgres:5432/soren
+      S3_ACCESS_KEY_ID: ${S3_PORTAL_ACCESS_KEY_ID:?credencial de solo lectura}
+      S3_SECRET_ACCESS_KEY: ${S3_PORTAL_SECRET_ACCESS_KEY:?credencial de solo lectura}
+    mem_limit: 512m
+
+  worker:
+    <<: *app
+    command: [node, dist/worker.mjs]
+    stop_grace_period: 90s   # termina el trabajo que tiene entre manos
+    environment:
+      <<: *entorno
+      DATABASE_URL: postgres://soren_worker:${CLAVE_BD_WORKER}@postgres:5432/soren
+      AVISOS_WEBHOOK: ${AVISOS_WEBHOOK:-}
+    mem_limit: 384m
+    depends_on: { migrar: { condition: service_completed_successfully } }
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports: ["${PUERTO_HTTP:-80}:80", "${PUERTO_HTTPS:-443}:443"]
+    environment: { DOMINIO_GESTION: "${DOMINIO_GESTION}", DOMINIO_PORTAL: "${DOMINIO_PORTAL}" }
+    volumes: ["./caddy:/etc/caddy:ro", "caddy:/data"]
+    networks: [salida]
+    depends_on: { gestion: { condition: service_healthy }, portal: { condition: service_healthy } }
+    mem_limit: 128m
+    logging: *logs
+
+networks:
+  interna: { internal: true }
+  salida:
+volumes: { datos: , caddy: }
