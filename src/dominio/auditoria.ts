@@ -11,7 +11,7 @@ export const VISIBILIDAD = {
   proyecto: "proyectos.leer", tarea: "proyectos.leer", hito: "proyectos.leer", entregable: "proyectos.leer", plantilla: "proyectos.leer", publicacion: "proyectos.leer", portal_acceso: "proyectos.leer",
   usuario: "direccion.leer", credencial: "direccion.leer", organizacion: "direccion.leer", importacion: "direccion.leer", importacion_registro: "direccion.leer", trabajo: "direccion.leer",
   soporte: "soporte.diagnosticar",
-  documento: null, propuesta: null, columna: null,
+  documento: null, propuesta: null, columna: null, vista: null,
 } as const satisfies Record<string, Permiso | null>;
 export type Entidad = keyof typeof VISIBILIDAD;
 

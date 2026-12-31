@@ -27,3 +27,5 @@ Cada decisión se agrega y no se reescribe: si cambia, se anota una nueva que la
 | 21 | Segundo factor con códigos temporales estándar (RFC 6238), exigido por defecto | Funciona sin Internet en el celular, sin proveedor ni costo por mensaje. Un SMS se puede desviar | Quien pierde el celular y sus códigos depende de otra persona |
 | 22 | El secreto del factor se cifra con una clave que vive en `.env`, no en la base | Quien obtenga un respaldo no puede generar códigos | Si se pierde esa clave, todos deben activar el suyo otra vez |
 | 23 | La sesión anota si presentó el factor y sin él no vale | Cubre carreras y sesiones abiertas por una versión anterior tras volver atrás | Al volver a una versión previa a la 0.3.0 el código deja de pedirse |
+| 24 | Una vista guardada tiene dirección propia (`?v=`) y se elige en un menú | Se conserva al recargar, se comparte por enlace y no agrega otra fila de pestañas | Las del equipo no se ven hasta abrir el menú |
+| 25 | Quien puede compartir vistas de un tablero puede cambiar cualquiera del equipo; con versión, no con bloqueo | Una vista no depende de que siga su autor | Dos cambios a la vez: el segundo debe repetirse |

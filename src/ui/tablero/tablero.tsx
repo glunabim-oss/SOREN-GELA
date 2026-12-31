@@ -5,7 +5,9 @@ import { memo, useCallback, useDeferredValue, useEffect, useMemo, useOptimistic,
 import { leerEnlace } from "@/dominio/columnas";
 import { leerNumeroLocal } from "@/dominio/dinero";
 import { formatearFecha } from "@/dominio/fechas";
+import { type ContenidoVista, filtroPerdido, firmaVista } from "@/dominio/vistas";
 import type { Destino } from "@/modulos/tableros";
+import type { Vista } from "@/modulos/vistas";
 import { Campo, DialogoAbierto, Formulario, useAvisar, sinRespuesta } from "@/ui/cliente";
 import { colorEstable } from "@/ui/colores";
 import { archivarColumna, moverColumna } from "@/web/acciones/columnas";
@@ -13,6 +15,7 @@ import { agregarFila, editarCelda, editarCeldaCon, editarVarias, editarVariasCon
 import type { Resultado } from "@/web/ejecutar";
 import { Avatar, Celda, colorOpcion, Entrada, Flotante, Lapiz, ListaOpciones, type Abrir, type Cambiar } from "./celdas";
 import { avance, claveDe, comparar, opcionesDe, sumaNumeros, textoDe, textoNumero, totales, type Columna, type DatosTablero, type Fila, type Grupo, type Pedido, type Valor } from "./tipos";
+import { MenuVistas } from "./guardadas";
 import { DialogoColumna } from "./propias";
 import { Kanban, Mes } from "./vistas";
 
@@ -94,14 +97,20 @@ function Pie({ col, filas }: { col: Columna; filas: Fila[] }) {
 }
 
 /* ---------- Tablero ---------- */
-export function Tablero({ datos, nuevo }: { datos: DatosTablero; nuevo?: ReactNode }) {
-  const { columnas, editor } = datos;
+const FORMA = { tabla: "Tabla", tablero: "Kanban", calendario: "Calendario" } as const;
+/** Cada vista guardada parte de cero con lo que tiene guardado. Descartar es volver a partir. */
+export function Tablero(p: { datos: DatosTablero; nuevo?: ReactNode }) {
+  const id = useSearchParams().get("v"), vista = p.datos.vistas.lista.find((v) => v.id === id), [vez, setVez] = useState(0);
+  return <Contenido key={vista ? `${vista.id}:${vista.version}:${vez}` : "completo"} {...p} vista={vista} perdida={!!id && !vista} descartar={() => setVez(vez + 1)} />;
+}
+function Contenido({ datos, nuevo, vista: guardada, perdida, descartar }: { datos: DatosTablero; nuevo?: ReactNode; vista?: Vista; perdida: boolean; descartar: () => void }) {
+  const { columnas, editor } = datos, de = guardada?.contenido;
   const params = useSearchParams(), rutaPanel = useRutaPanel(), avisar = useAvisar();
-  const vista = params.get("vista") === "tablero" && datos.kanban ? "tablero" : params.get("vista") === "calendario" && datos.calendario ? "calendario" : "tabla";
+  const pide = params.get("vista") ?? de?.forma, vista = pide === "tablero" && datos.kanban ? "tablero" : pide === "calendario" && datos.calendario ? "calendario" : "tabla";
   const activo = params.get("elemento");
-  const [pref, setPref] = useState<Preferencias>({});
-  const [q, setQ] = useState(datos.busqueda ?? ""), busca = normal(useDeferredValue(q).trim());
-  const [filtros, setFiltros] = useState<Record<string, string[]>>({});
+  const [pref, setPref] = useState<Preferencias>(de ? { ocultas: de.ocultas, orden: de.orden, agrupar: de.agrupar ?? undefined } : {});
+  const [q, setQ] = useState(de?.busqueda ?? datos.busqueda ?? ""), busca = normal(useDeferredValue(q).trim());
+  const [filtros, setFiltros] = useState<Record<string, string[]>>(de?.filtros ?? {});
   const [marcadas, setMarcadas] = useState<ReadonlySet<string>>(new Set());
   const [abiertas, setAbiertas] = useState<ReadonlySet<string>>(new Set());
   const [capa, setCapa] = useState<Capa | null>(null);
@@ -119,8 +128,11 @@ export function Tablero({ datos, nuevo }: { datos: DatosTablero; nuevo?: ReactNo
 
   // Las preferencias son de este navegador: se leen después de montar para no diferir de lo que envió el servidor.
   const llave = `soren:tablero:${datos.id}`;
-  useEffect(() => { try { setPref(JSON.parse(localStorage.getItem(llave) ?? "{}")); } catch { /* sin preferencias */ } }, [llave]);
-  const guardar = (c: Partial<Preferencias>) => { const n = { ...pref, ...c }; setPref(n); try { localStorage.setItem(llave, JSON.stringify(n)); } catch { /* almacenamiento bloqueado */ } };
+  // Con una vista abierta, solo los grupos plegados vienen de aquí: lo demás es de la vista y se guarda en ella.
+  const deEsteNavegador = useCallback((): Preferencias => { try { return JSON.parse(localStorage.getItem(llave) ?? "{}"); } catch { return {}; } }, [llave]);
+  const conVista = !!guardada;
+  useEffect(() => { const l = deEsteNavegador(); setPref((p) => (conVista ? { ...p, plegados: l.plegados } : l)); }, [deEsteNavegador, conVista]);
+  const guardar = (c: Partial<Preferencias>) => { const n = { ...pref, ...c }; setPref(n); try { localStorage.setItem(llave, JSON.stringify(conVista ? { ...deEsteNavegador(), plegados: n.plegados } : n)); } catch { /* almacenamiento bloqueado */ } };
 
   const correr = useCallback(async (accion: () => Promise<Resultado>) => {
     try { const r = await accion(); if (!r.ok) avisar(Object.values(r.campos ?? {})[0] ?? r.error, true); else if (r.mensaje) avisar(r.mensaje); return r.ok; }
@@ -149,7 +161,7 @@ export function Tablero({ datos, nuevo }: { datos: DatosTablero; nuevo?: ReactNo
     else if (o && col) l.sort((a, b) => { const [x, y] = [a.celdas[col.id] ?? null, b.celdas[col.id] ?? null]; return (x === null) !== (y === null) ? comparar(col, a, b) : (o.desc ? -1 : 1) * comparar(col, a, b); });
     return l;
   }, [filas, columnas, busca, filtros, pref.orden]);
-  const mostradas = columnas.filter((c) => !(pref.ocultas ?? columnas.filter((x) => x.oculta).map((x) => x.id)).includes(c.id));
+  const ocultas = pref.ocultas ?? columnas.filter((x) => x.oculta).map((x) => x.id), mostradas = columnas.filter((c) => !ocultas.includes(c.id));
   const porOtra = columnas.find((c) => c.id === pref.agrupar);
   const acotado = !!busca || Object.values(filtros).some((v) => v.length);
   const grupos: (Grupo & { filas: Fila[] })[] = useMemo(() => {
@@ -170,7 +182,7 @@ export function Tablero({ datos, nuevo }: { datos: DatosTablero; nuevo?: ReactNo
   }, []);
   const desplegar = useCallback((id: string) => setAbiertas((s) => { const n = new Set(s); if (!n.delete(id)) n.add(id); return n; }), []);
   const hrefDe = useCallback((f: Fila) => f.href ?? (datos.panel ? rutaPanel(f.id) : undefined), [datos.panel, rutaPanel]);
-  const verVista = (v: string) => { const p = new URLSearchParams(params); if (v === "tabla") p.delete("vista"); else p.set("vista", v); history.replaceState(null, "", `?${p}`); };
+  const verVista = (v: string) => { const p = new URLSearchParams(params); if (v === (de?.forma ?? "tabla")) p.delete("vista"); else p.set("vista", v); history.replaceState(null, "", `?${p}`); };
 
   const flechas = (e: KeyboardEvent<HTMLDivElement>) => {
     const d = { ArrowLeft: [0, -1], ArrowRight: [0, 1], ArrowUp: [-1, 0], ArrowDown: [1, 0] }[e.key];
@@ -185,12 +197,14 @@ export function Tablero({ datos, nuevo }: { datos: DatosTablero; nuevo?: ReactNo
     const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob(["\ufeff", texto], { type: "text/csv;charset=utf-8" })); a.download = `${datos.id.replace(/[^\w-]+/g, "-")}.csv`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   };
 
+  const contenido = (): ContenidoVista => ({ forma: vista, busqueda: q.trim(), filtros: filtros, orden: pref.orden ?? null, agrupar: pref.agrupar ?? null, ocultas });
+  const ids = new Set(columnas.map((c) => c.id)), cambiada = !!de && firmaVista(contenido(), ids) !== firmaVista(de, ids);
   const cerrarCapa = useCallback(() => setCapa(null), []);
   const boton = (que: "persona" | "filtrar" | "ordenar" | "ocultar" | "agrupar", on: boolean, children: ReactNode) => <button type="button" className="tb-boton" data-activo={on} aria-haspopup="dialog" onClick={(e) => setCapa({ que, ancla: e.currentTarget.getBoundingClientRect() })}>{children}</button>;
   const colPersona = columnas.find((c) => c.tipo === "persona"), filtrables = columnas.filter(seFiltra);
   const nFiltros = Object.entries(filtros).filter(([k, v]) => v.length && k !== colPersona?.id).length, nPersona = colPersona ? (filtros[colPersona.id]?.length ?? 0) : 0;
   const alternar = (col: string, v: string) => setFiltros((x) => { const l = x[col] ?? []; return { ...x, [col]: l.includes(v) ? l.filter((y) => y !== v) : [...l, v] }; });
-  const valores = (c: Columna) => { const m = new Map<string, { t: string; n: number }>(); for (const f of filas.flatMap((x) => (c.tipo === "persona" ? [x, ...(x.sub ?? [])] : [x]))) { const k = claveDe(c, f), x = m.get(k) ?? { t: k ? textoDe(c, f) : c.tipo === "persona" ? "Sin asignar" : "En blanco", n: 0 }; x.n++; m.set(k, x); } return [...m].sort(([a, x], [b, y]) => (!a ? 1 : !b ? -1 : x.t.localeCompare(y.t, "es"))); };
+  const valores = (c: Columna) => { const m = new Map<string, { t: string; n: number }>(); for (const f of filas.flatMap((x) => (c.tipo === "persona" ? [x, ...(x.sub ?? [])] : [x]))) { const k = claveDe(c, f), x = m.get(k) ?? { t: k ? textoDe(c, f) : c.tipo === "persona" ? "Sin asignar" : "En blanco", n: 0 }; x.n++; m.set(k, x); } for (const k of filtros[c.id] ?? []) if (!m.has(k)) m.set(k, { t: opcionesDe(c).find((o) => o.v === k)?.t ?? "Sin registros ahora", n: 0 }); return [...m].sort(([a, x], [b, y]) => (!a ? 1 : !b ? -1 : x.t.localeCompare(y.t, "es"))); };
   const fichas = (c: Columna) => valores(c).map(([v, x]) => <button key={v} type="button" className="tb-ficha" aria-pressed={!!filtros[c.id]?.includes(v)} onClick={() => alternar(c.id, v)}>{c.tipo === "persona" && v && <Avatar p={{ id: v, t: x.t }} />}{x.t}<small>{x.n}</small></button>);
   const seleccionables = columnas.filter((c) => editor && c.edita && c.opciones && ["estado", "persona", "opcion"].includes(c.tipo));
   const colKanban = columnas.find((c) => c.id === datos.kanban), colMes = columnas.find((c) => c.id === datos.calendario);
@@ -202,7 +216,8 @@ export function Tablero({ datos, nuevo }: { datos: DatosTablero; nuevo?: ReactNo
   return <section className="tb" aria-busy={ocupado}>
     <div className="tb-barraH">
       {nuevo}
-      {(colKanban || colMes) && <div className="tb-vistas" role="group" aria-label="Vista">{[["tabla", "Tabla"], ...(colKanban ? [["tablero", "Kanban"]] : []), ...(colMes ? [["calendario", "Calendario"]] : [])].map(([v, t]) => <button key={v} type="button" aria-pressed={vista === v} onClick={() => verVista(v!)}>{t}</button>)}</div>}
+      <MenuVistas datos={datos} vista={guardada} cambiada={cambiada} actual={contenido} descartar={() => { const p = new URLSearchParams(params); p.delete("vista"); history.replaceState(null, "", `?${p}`); descartar(); }} />
+      {(colKanban || colMes) && <div className="tb-vistas" role="group" aria-label="Forma">{(["tabla", ...(colKanban ? ["tablero" as const] : []), ...(colMes ? ["calendario" as const] : [])] as const).map((v) => <button key={v} type="button" aria-pressed={vista === v} onClick={() => verVista(v)}>{FORMA[v]}</button>)}</div>}
       <label className="tb-buscar"><span className="oculto">Buscar en este tablero</span><input type="search" placeholder="Buscar" value={q} onChange={(e) => setQ(e.target.value)} /></label>
       {colPersona && boton("persona", nPersona > 0, `Persona${nPersona ? ` · ${nPersona}` : ""}`)}
       {filtrables.length > 0 && boton("filtrar", nFiltros > 0, `Filtrar${nFiltros ? ` · ${nFiltros}` : ""}`)}
@@ -211,6 +226,8 @@ export function Tablero({ datos, nuevo }: { datos: DatosTablero; nuevo?: ReactNo
       {datos.filtro && <Link className="tb-ficha" aria-pressed="true" href={datos.filtro.quitar}>{datos.filtro.t} ✕<span className="oculto"> Quitar filtro</span></Link>}
       {acotado && <button type="button" className="boton texto chico" onClick={() => { setFiltros({}); setQ(""); }}>Limpiar</button>}
     </div>
+    {perdida && <p className="menor aviso" role="status">Esa vista ya no existe o es personal de otra persona. Se muestra el tablero completo.</p>}
+    {de && filtroPerdido(de, ids) && <p className="menor aviso" role="status">Esta vista filtraba por una columna que ya no está: puede mostrar más registros de los previstos.</p>}
     {datos.aviso && <p className="menor aviso">{datos.aviso}</p>}
 
     {!filas.length && !datos.grupos.some((g) => g.agrega) ? <div className="vacio"><b>{datos.vacio?.t ?? "Sin registros"}</b>{datos.vacio?.d}</div>

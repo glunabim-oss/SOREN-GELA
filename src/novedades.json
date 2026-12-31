@@ -1,5 +1,13 @@
 [
   {
+    "version": "0.4.0",
+    "tipo": "menor",
+    "novedades": [
+      "Los tableros guardan vistas con sus filtros, orden, grupos y columnas. Se abren desde el menú «Vistas» y se conservan al recargar.",
+      "Una vista puede ser solo tuya o del equipo. Las del equipo tienen un enlace para enviarlas."
+    ]
+  },
+  {
     "version": "0.3.0",
     "tipo": "menor",
     "novedades": [

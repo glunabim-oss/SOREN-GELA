@@ -34,7 +34,7 @@
 
 ## Áreas
 
-La interfaz son **tableros**: grupos con color, celdas editables, subelementos, sumas, filtros, acciones en lote, columnas propias, exportación a CSV, Kanban y calendario. Las columnas propias no están en la API para LIV ni en la búsqueda general. El detalle, la conversación y el historial se abren a la derecha.
+La interfaz son **tableros**: grupos con color, celdas editables, subelementos, sumas, filtros, acciones en lote, columnas propias, vistas guardadas personales y del equipo, exportación a CSV, Kanban y calendario. Las columnas propias no están en la API para LIV ni en la búsqueda general. El detalle, la conversación y el historial se abren a la derecha.
 
 | Área | Estado | Incluye |
 |---|---|---|
@@ -71,7 +71,7 @@ La interfaz son **tableros**: grupos con color, celdas editables, subelementos, 
 
 ## Funciones pendientes
 
-- **Tableros:** vistas compartidas, reordenar filas arrastrando, ensanchar columnas, mezclar el orden de las propias con las de SOREN, fórmulas, menciones y avisos de comentarios. Cada tablero carga hasta 500 filas y avisa si hay más.
+- **Tableros:** elegir una vista inicial, reordenar filas arrastrando, ensanchar columnas, mezclar el orden de las propias con las de SOREN, fórmulas, menciones y avisos de comentarios. Cada tablero carga hasta 500 filas y avisa si hay más.
 - Estado de pago para clientes, facturación electrónica y presupuesto en PDF.
 - Consulta automática del valor de la UF; conversión entre dólares y pesos; repetir gastos fijos.
 - Registro de horas y costos completos, sin los cuales no se informa rentabilidad.

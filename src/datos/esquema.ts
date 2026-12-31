@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm";
 import { COLORES_ETIQUETA, LISTA_TIPOS, REGISTROS_COLUMNA, type ColorEtiqueta, type RegistroColumna, type TipoColumna } from "../dominio/columnas";
 import { ESTADOS_DESPLIEGUE, type EstadoDespliegue } from "../dominio/entregas";
+import { type ContenidoVista, type IdTablero, LISTA_TABLEROS } from "../dominio/vistas";
 import {
   type AnyPgColumn, bigint, boolean, check, date, foreignKey, index, integer, jsonb, numeric, pgTable, primaryKey, text, timestamp, unique, uniqueIndex, uuid,
 } from "drizzle-orm/pg-core";
@@ -612,6 +613,26 @@ export const columnaValores = pgTable("columna_valores", {
   index().on(t.registroId),
   check("columna_valores_un_registro", sql`num_nonnulls(${t.clienteId}, ${t.oportunidadId}, ${t.proyectoId}, ${t.tareaId}, ${t.entregableId}, ${t.cuotaId}, ${t.gastoId}) = 1 and case ${t.registro} when 'cliente' then ${t.clienteId} when 'oportunidad' then ${t.oportunidadId} when 'proyecto' then ${t.proyectoId} when 'tarea' then ${t.tareaId} when 'entregable' then ${t.entregableId} when 'cuota' then ${t.cuotaId} when 'gasto' then ${t.gastoId} end is not null`),
   check("columna_valores_segun_tipo", sql`num_nonnulls(${t.texto}, ${t.numero}, ${t.fecha}, ${t.opcionId}, ${t.usuarioId}, ${t.si}) = 1 and case ${t.tipo} when 'texto' then ${t.texto} is not null when 'enlace' then ${t.texto} is not null when 'numero' then ${t.numero} is not null when 'fecha' then ${t.fecha} is not null when 'estado' then ${t.opcionId} is not null when 'persona' then ${t.usuarioId} is not null when 'si' then ${t.si} is true end`),
+]);
+
+/* ---------- Vistas guardadas de los tableros ---------- */
+/** Solo dice cómo mirar un tablero: qué filas y columnas mostrar. Borrarla no pierde datos de la empresa. */
+export const vistas = pgTable("vistas", {
+  id: id(),
+  organizacionId: org(),
+  tablero: text().$type<IdTablero>().notNull(),
+  nombre: text().notNull(),
+  autorId: uuid().notNull().references(() => usuarios.id),
+  equipo: boolean().notNull().default(false),
+  contenido: jsonb().$type<ContenidoVista>().notNull(),
+  /** Sube con cada cambio de contenido: quien guarda sobre una versión anterior recibe un conflicto. */
+  version: integer().notNull().default(1),
+  creadoEn: creado(),
+  actualizadoEn: actualizado(),
+}, (t) => [
+  enLista("vistas_tablero", t.tablero, LISTA_TABLEROS),
+  uniqueIndex("vistas_equipo_nombre").on(t.organizacionId, t.tablero, sql`lower(${t.nombre})`).where(sql`${t.equipo}`),
+  uniqueIndex("vistas_personal_nombre").on(t.organizacionId, t.tablero, t.autorId, sql`lower(${t.nombre})`).where(sql`not ${t.equipo}`),
 ]);
 
 /* ---------- Dirección, auditoría y procesos ---------- */

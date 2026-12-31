@@ -15,7 +15,7 @@ export const PERMISOS = {
   "direccion.leer": "Ver indicadores, actividad y supervisión",
   "direccion.aprobar": "Resolver propuestas pendientes",
   "propuestas.crear": "Proponer cambios para aprobación",
-  "tableros.columnas": "Agregar y modificar columnas propias en los tableros de su área",
+  "tableros.columnas": "Agregar columnas propias y compartir vistas en los tableros de su área",
   "configuracion.administrar": "Administrar usuarios, credenciales e importaciones",
   "soporte.diagnosticar": "Ver el estado técnico, incidentes y paquete de diagnóstico",
   "soporte.reintentar": "Devolver a la cola trabajos técnicos en revisión",

@@ -57,6 +57,13 @@
       "when": 1798701374320,
       "tag": "0007_segundo_factor",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1798703519553,
+      "tag": "0008_vistas",
+      "breakpoints": true
     }
   ]
 }

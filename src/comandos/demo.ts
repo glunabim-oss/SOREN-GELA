@@ -5,6 +5,7 @@ import { hoy, sumarDias } from "../dominio/fechas";
 import { permisosDeRoles, type Rol } from "../dominio/permisos";
 import { adjudicar } from "../modulos/adjudicacion";
 import { columnasDe, crearColumna, escribirValor } from "../modulos/columnas";
+import { crearVista } from "../modulos/vistas";
 import * as com from "../modulos/comercial";
 import { crearPropuesta } from "../modulos/direccion";
 import { subirArchivo, vincularEnlace } from "../modulos/documentos";
@@ -134,6 +135,9 @@ const superficie = await crearColumna(operaciones, "proyecto", { titulo: "Superf
 const etiquetas = (await columnasDe(operaciones, "proyecto")).find((c) => c.id === disciplina.id)!.opciones;
 for (const [id, i, m2] of [[torre, 0, "12.480,5"], [hotel, 1, "6.200"]] as const) { await escribirValor(operaciones, "proyecto", id, disciplina.id, etiquetas[i]!.id); await escribirValor(operaciones, "proyecto", id, superficie.id, m2); }
 await escribirValor(operaciones, "proyecto", torre, carpeta.id, "https://example.com/los-alerces");
+// Vistas guardadas de ejemplo.
+await crearVista(operaciones, "proyectos", { nombre: "Por disciplina", equipo: true }, { forma: "tabla", busqueda: "", filtros: { estado: ["en_desarrollo"] }, orden: null, agrupar: disciplina.id, ocultas: [carpeta.id] });
+await crearVista(comercial, "oportunidades", { nombre: "Negociación en tablero", equipo: true }, { forma: "tablero", busqueda: "", filtros: {}, orden: { col: "nombre", desc: false }, agrupar: null, ocultas: [] });
 await evaluarAlertas(o!.id);
 
 console.log(`Datos de demostración cargados.\nCuentas: administrador, direccion, comercial, finanzas, operaciones, colaborador y soporte, todas @demo.test\nClave común: ${CLAVE}\nPortal del cliente: ${acceso.enlace}`);

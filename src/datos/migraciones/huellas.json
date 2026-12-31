@@ -6,5 +6,6 @@
   "0004_protecciones.sql": "0793184df5b8e436",
   "0005_despliegues.sql": "c402dc5dde488be1",
   "0006_columnas_propias.sql": "c209250b854e4a43",
-  "0007_segundo_factor.sql": "dbf0b6c718c774e0"
+  "0007_segundo_factor.sql": "dbf0b6c718c774e0",
+  "0008_vistas.sql": "123b0077d7c28289"
 }

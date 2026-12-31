@@ -24,7 +24,7 @@ Una persona puede tener varios roles. «Servicio» es el máximo que puede recib
 | Ver indicadores, actividad y supervisión<br>`direccion.leer` | Sí | Sí |  |  |  |  |  |  |
 | Resolver propuestas pendientes<br>`direccion.aprobar` | Sí | Sí |  |  |  |  |  |  |
 | Proponer cambios para aprobación<br>`propuestas.crear` | Sí | Sí | Sí | Sí | Sí |  | Sí | Sí |
-| Agregar y modificar columnas propias en los tableros de su área<br>`tableros.columnas` | Sí | Sí | Sí | Sí | Sí |  |  |  |
+| Agregar columnas propias y compartir vistas en los tableros de su área<br>`tableros.columnas` | Sí | Sí | Sí | Sí | Sí |  |  |  |
 | Administrar usuarios, credenciales e importaciones<br>`configuracion.administrar` | Sí |  |  |  |  |  |  |  |
 | Ver el estado técnico, incidentes y paquete de diagnóstico<br>`soporte.diagnosticar` | Sí |  |  |  |  | Sí |  |  |
 | Devolver a la cola trabajos técnicos en revisión<br>`soporte.reintentar` | Sí |  |  |  |  | Sí |  |  |
@@ -59,6 +59,7 @@ Una persona puede tener varios roles. «Servicio» es el máximo que puede recib
 | documento | Según su ámbito: proyecto, comercial o finanzas |
 | propuesta | El del área afectada por la propuesta |
 | columna | El del área afectada por la propuesta |
+| vista | El del área afectada por la propuesta |
 
 ## Usuarios de base de datos
 
@@ -129,3 +130,4 @@ Cada proceso se conecta con el suyo. `soren_migraciones` es dueño de las tablas
 | `trabajo_intentos` | SELECT | SELECT, INSERT, UPDATE, DELETE |  | SELECT |
 | `trabajos` | SELECT, INSERT, UPDATE | SELECT, INSERT, UPDATE, DELETE |  | SELECT |
 | `usuarios` | SELECT, INSERT, UPDATE |  |  | SELECT |
+| `vistas` | SELECT, INSERT, UPDATE, DELETE |  |  | SELECT |
