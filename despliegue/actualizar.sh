@@ -28,7 +28,7 @@ anunciar() { [ "$(cat "$ESTADO/anunciada" 2>/dev/null)" = "$digest $1 $2" ] || {
 no_reintentar() { echo "$digest" >> "$ESTADO/no_reintentar"; }
 terminar() { rm -f "$ESTADO/en_curso"; evento "$1" "$2"; [ "$1" = instalada ]; exit; }
 # Si algo no previsto corta el guion, no queda a medias: se aplica la misma regla según hasta dónde llegó.
-# shellcheck disable=SC2317 # la llama el trap
+# shellcheck disable=SC2317,SC2329 # la llama el trap (el número cambia según la versión de shellcheck)
 inesperado() {
   [ -f "$ESTADO/en_curso" ] || return 0
   if [ "$(cut -d' ' -f2 "$ESTADO/en_curso")" = preparando ]; then desistir "Un error inesperado detuvo la actualización"; else volver "Un error inesperado detuvo la actualización"; fi
