@@ -1,6 +1,6 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { capas, CONTROLES, migraciones, revisarTodo } from "../../scripts/auditoria/revisar";
+import { capas, formularios, CONTROLES, migraciones, revisarTodo } from "../../scripts/auditoria/revisar";
 import { ESQUEMAS, RUTAS, especificacion } from "@/contratos/api";
 import { cerrarBd } from "@/datos/conexion";
 import { hoy } from "@/dominio/fechas";
@@ -57,13 +57,14 @@ describe("API publicada", () => {
 
 describe("controles de código", () => {
   it("el código actual no tiene hallazgos", () => { expect(revisarTodo()).toEqual([]); });
-  it("detectan una capa saltada y una migración alterada", async () => {
+  it("detectan una capa saltada, un formulario que expone lo escrito y una migración alterada", async () => {
     const fs = await import("node:fs"), ruta = "src/ui/zz-prueba-temporal.tsx";
-    fs.writeFileSync(ruta, `import { bd } from "@/datos/conexion";\nexport const x = bd;\n`);
+    fs.writeFileSync(ruta, `import { bd } from "@/datos/conexion";\nexport const x = <form onSubmit={() => bd}><input name="clave" /></form>;\n`);
     try {
       expect(capas([ruta])).toMatchObject([{ control: "capas", donde: `${ruta}:1` }]);
+      expect(formularios([ruta])).toMatchObject([{ control: "formularios", donde: `${ruta}:2` }]);
     } finally { fs.rmSync(ruta); }
     expect(migraciones(undefined, { ...JSON.parse(fs.readFileSync("src/datos/migraciones/huellas.json", "utf8")), "0003_trazabilidad.sql": "otra" }).some((h) => h.evidencia === "Cambió después de registrarse")).toBe(true);
-    expect(Object.keys(CONTROLES)).toHaveLength(8);
+    expect(Object.keys(CONTROLES)).toHaveLength(9);
   });
 });

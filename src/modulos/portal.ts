@@ -1,5 +1,6 @@
 import { and, desc, eq, gt, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
+import { anotarRegistro } from "@/observabilidad/contexto";
 import { operacion } from "@/contratos/operacion";
 import { bd, enTransaccion } from "@/datos/conexion";
 import * as t from "@/datos/esquema";
@@ -142,5 +143,6 @@ export const abrirDocumentoPublicado = operacion("portal.abrirDocumentoPublicado
     select d.documento_version_id as id from publicacion_documentos d join publicaciones pu on pu.id = d.publicacion_id join portal_acceso_proyectos ap on ap.proyecto_id = pu.proyecto_id where ap.acceso_id = ${v.accesoId} and d.documento_version_id = ${versionId} and ${vigente}`) : [];
   if (!x) throw new ErrorNoEncontrado("El documento");
   const [version] = await bd().select({ id: t.documentoVersiones.id, claveAlmacen: t.documentoVersiones.claveAlmacen, nombreArchivo: t.documentoVersiones.nombreArchivo, tipoMime: t.documentoVersiones.tipoMime, bytes: t.documentoVersiones.bytes }).from(t.documentoVersiones).where(eq(t.documentoVersiones.id, x.id));
+  anotarRegistro("documento_version", version!.id); anotarRegistro("portal_acceso", v.accesoId);
   return { version: version!, contenido: await (await almacen()).abrir(version!.claveAlmacen) };
 });

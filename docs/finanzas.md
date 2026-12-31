@@ -13,7 +13,7 @@ Todo el cálculo está en `src/dominio/dinero.ts` y `src/dominio/cuotas.ts`.
 | Corresponde a cada participante | Neto de un cobro distribuido, según el acuerdo |
 | Liquidado | Pagos efectivamente hechos a ese participante |
 
-Un cobro exige fecha, importe, origen y número de comprobante, y no admite fechas futuras. El archivo de respaldo se puede adjuntar después; mientras falte, la lista de cobros lo señala. El flujo de caja se deriva de cobros, pagos a participantes y gastos pagados: no se digita ni incluye previsiones.
+Un cobro exige fecha, importe, origen y número de comprobante, y no admite fechas futuras. El archivo de respaldo se puede adjuntar después; mientras falte, la lista de cobros lo señala. El flujo de caja se deriva de cobros, pagos a participantes y gastos pagados: no se digita ni incluye previsiones. Un cobro que paga cuotas de varios proyectos aparece como una fila por proyecto, con su parte.
 
 ## Números
 
@@ -22,6 +22,7 @@ Un cobro exige fecha, importe, origen y número de comprobante, y no admite fech
 - **Porcentajes.** En puntos: `19` significa 19 %. La división por 100 ocurre en un solo lugar.
 - **Redondeo.** Mitad hacia arriba, una sola vez y a los decimales de la moneda.
 - **Repartos.** El resto se asigna por mayores fracciones, así las partes suman siempre el total. Por ejemplo, $1.190.001 en dos mitades da $595.001 y $595.000.
+- **Cobros parciales.** El neto y el reparto de cada cobro se calculan sobre el total acumulado de la cuota, menos lo ya asignado. Al completarse, la suma es exactamente el neto pactado.
 - **Impuesto.** Cada presupuesto guarda su tasa. El impuesto se calcula sobre el neto total y luego se reparte entre las cuotas.
 
 ## Monedas y UF
@@ -31,6 +32,10 @@ Nunca se suman monedas distintas: los totales aparecen por moneda. Una cuota en 
 ## Reparto interno
 
 El acuerdo es por proyecto, tiene versiones y fecha de vigencia, y sus partes deben sumar 100 %. Cambiarlo no altera lo ya distribuido. Un cobro distribuido no se puede anular desde la interfaz.
+
+## Comprobaciones
+
+SOREN revisa cada hora que los importes cuadren (`src/modulos/consistencia.ts`) y avisa si algo no lo hace. Nunca corrige: lo decide Finanzas con el [procedimiento](procedimientos/cobro-inconsistente.md).
 
 ## Rentabilidad
 

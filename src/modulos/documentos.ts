@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { and, eq, sql } from "drizzle-orm";
 import { z } from "zod";
+import { anotarRegistro } from "@/observabilidad/contexto";
 import { operacion } from "@/contratos/operacion";
 import { bd, enTransaccion } from "@/datos/conexion";
 import * as t from "@/datos/esquema";
@@ -96,5 +97,6 @@ export const abrirVersion = operacion("documentos.abrirVersion", async (a: Actor
   const [v] = z.uuid().safeParse(versionId).success ? await bd().select().from(t.documentoVersiones).where(and(eq(t.documentoVersiones.id, versionId))) : [];
   if (!v) throw new ErrorNoEncontrado("El archivo");
   await obtenerDocumento(a, v.documentoId);
+  anotarRegistro("documento_version", v.id);
   return { version: v, contenido: await (await almacen()).abrir(v.claveAlmacen) };
 });

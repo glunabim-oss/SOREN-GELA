@@ -186,3 +186,5 @@ td a.titulo { color: var(--texto); font-weight: 600; text-decoration: none; } td
   .calendario { display: none; } .agenda-movil { display: block; } .partes .linea, .partes .linea.sin-plazo { grid-template-columns: 1fr 1fr auto; } .partes .linea > :first-child { grid-column: 1 / -1; }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+.caida { min-height: 100dvh; display: grid; place-content: center; justify-items: start; gap: var(--e4); padding: var(--e5); max-width: 640px; margin: 0 auto; }
+.mono { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: .92em; }

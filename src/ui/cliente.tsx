@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { createContext, useCallback, useContext, useEffect, useId, useRef, useState, useTransition, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useId, useRef, useState, useSyncExternalStore, useTransition, type ReactNode } from "react";
 import { Dibujo } from "@/ui/marca";
 import { calcularPresupuesto, planificarCuotas } from "@/dominio/cuotas";
 import { aTexto, formatear, leerNumeroLocal, sumaPorcentajes, type Moneda } from "@/dominio/dinero";
@@ -90,10 +90,14 @@ export function DialogoAbierto({ titulo, cerrar, children }: { titulo: string; c
 
 /* ---------- Formularios ---------- */
 const CtxErrores = createContext<Record<string, string>>({});
+const sinCambios = () => () => {};
+/** Falso hasta que la página puede atender eventos: antes de eso el navegador enviaría el formulario por su cuenta. */
+const useLista = () => useSyncExternalStore(sinCambios, () => true, () => false);
 /** Envía sin recargar. Si hay error, los campos conservan lo escrito y el foco va al primero por corregir. */
 export function Formulario({ accion, enviar = "Guardar", clase, riesgo, children, limpiar = true }: { accion: Accion; enviar?: string; clase?: string; riesgo?: boolean; children?: ReactNode; limpiar?: boolean }) {
   const [r, setR] = useState<Resultado | null>(null);
   const [ocupado, iniciar] = useTransition();
+  const lista = useLista();
   const ref = useRef<HTMLFormElement>(null);
   const router = useRouter();
   const avisar = useContext(CtxAvisos);
@@ -118,10 +122,10 @@ export function Formulario({ accion, enviar = "Guardar", clase, riesgo, children
   };
   const sueltos = r && !r.ok ? Object.entries(errores).filter(([k]) => !ref.current?.elements.namedItem(k)) : [];
   if (r?.ok && r.revelar) return <Revelado {...r.revelar} alCerrar={() => { setR(null); cerrar?.(); }} />;
-  return <form ref={ref} className={clase ?? "formulario"} onSubmit={alEnviar} noValidate><CtxErrores value={errores}>
+  return <form ref={ref} className={clase ?? "formulario"} method="post" onSubmit={alEnviar} noValidate><CtxErrores value={errores}>
     {children}
     {r && !r.ok && <div className="error-general" role="alert" tabIndex={-1}>{r.error}{sueltos.map(([k, v]) => <div key={k}>{v}</div>)}</div>}
-    <div><button className={`boton ${riesgo ? "riesgo" : "principal"}`} disabled={ocupado}>{ocupado ? "Guardando…" : enviar}</button></div>
+    <div><button className={`boton ${riesgo ? "riesgo" : "principal"}`} disabled={ocupado || !lista}>{ocupado ? "Guardando…" : enviar}</button></div>
   </CtxErrores></form>;
 }
 function Revelado({ titulo, valor, nota, alCerrar }: { titulo: string; valor: string; nota: string; alCerrar: () => void }) {

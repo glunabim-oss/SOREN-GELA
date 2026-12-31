@@ -64,6 +64,8 @@ export function modulos(): Hallazgo[] {
 }
 /** Las cuentas con dinero viven en el dominio y las aplican los casos de uso; la interfaz solo las muestra. */
 export const finanzas = (): Hallazgo[] => fuentes.filter((r) => /^src\/(app|ui|web)\//.test(r)).flatMap((r) => coincidencias(r, /\b(repartirAcumulado|repartir|netoDeParcial|porcentajeDe|proporcion|redondear|ufAClp|clpAUf)\s*\(|\d_?0{3}n\s*[*/]|[*/]\s*\(?\d[\d_]*n\b/g).map(({ m, donde }) => ({ control: "finanzas", prioridad: "alta" as const, donde, evidencia: `Calcula importes en la interfaz: ${m[0].trim()}`, impacto: "Una regla financiera fuera del caso de uso puede divergir.", cierre: "Calcularlo en el módulo y mostrar el resultado." })));
+/** Sin método declarado, un envío anterior a que cargue la página pone cada campo, claves incluidas, en la dirección. */
+export const formularios = (rutas = fuentes): Hallazgo[] => rutas.filter((r) => /^src\/(app|ui)\//.test(r)).flatMap((r) => coincidencias(r, /<form\b[^>]*/g).filter(({ m }) => !/method="post"|action=\{/.test(m[0])).map(({ donde }) => ({ control: "formularios", prioridad: "alta" as const, donde, evidencia: "Formulario sin method=\"post\"", impacto: "Lo escrito, incluida una clave, puede quedar en la dirección, el historial y los registros.", cierre: "Declarar method=\"post\" o usar Formulario." })));
 export const colores = (): Hallazgo[] => archivos.filter((r) => /^src\/(app|ui)\/.*\.(css|tsx?)$/.test(r) && !["src/app/tokens.css", "src/ui/colores.ts"].includes(r)).flatMap((r) => coincidencias(r, /(?<![\w&/])#(?:[0-9a-f]{8}|[0-9a-f]{6}|[0-9a-f]{3})\b(?!-)|\brgba?\(\s*\d/gi).filter(({ m, donde }) => !(donde.startsWith("src/app/layout.tsx") && m[0] === "#f3f9fe")).map(({ m, donde }) => ({ control: "identidad", prioridad: "baja" as const, donde, evidencia: `Color literal ${m[0]}`, impacto: "La marca deja de cambiarse en un solo lugar.", cierre: "Usar un token de src/app/tokens.css." })));
 
 const SECRETOS: [string, RegExp][] = [
@@ -102,6 +104,6 @@ export function sensibles(base: string) {
   const cambiados = git("diff", "--name-only", `${base}...HEAD`).split("\n");
   return Object.entries(SENSIBLES).map(([k, re]) => [k, cambiados.filter((r) => re.test(r))] as const).filter(([, x]) => x.length);
 }
-export const CONTROLES = { capas, modulos, finanzas, colores, secretos, licencias, migraciones, texto };
+export const CONTROLES = { capas, modulos, finanzas, formularios, colores, secretos, licencias, migraciones, texto };
 export const revisarTodo = () => Object.values(CONTROLES).flatMap((f) => (f as () => Hallazgo[])());
 export const alcance = { archivos: archivos.length, fuentes: fuentes.length, operaciones: Object.keys(CONTRATOS).length };

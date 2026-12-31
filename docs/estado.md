@@ -1,60 +1,81 @@
-# Estado de la primera entrega
+# Estado
 
-## Funciona
+- **Implementada:** existe y está en uso en el código.
+- **Verificada:** además, se comprobó con pruebas automáticas o un recorrido real.
+- **Pendiente de configuración externa:** el código está listo, pero falta algo que SOREN no puede hacer solo: un servidor, un proveedor, una cuenta o una persona.
 
-La interfaz son **tableros**: grupos plegables con color, celdas que se editan en su lugar, subelementos, sumas al pie, filtros, orden, columnas, agrupación, acciones en lote, exportación a CSV, Kanban y calendario. El detalle, la conversación y el historial de cada registro se abren a la derecha, sin salir de la tabla.
+## Plataforma y operación
 
-| Área | Incluye |
-|---|---|
-| Comercial | Clientes y contactos; oportunidades y tablero de licitaciones; seguimientos; presupuestos con versiones, impuestos, vigencia y cuotas; aprobación con documento; pérdida con motivo; panel |
-| Adjudicación | Crea proyecto y cuotas previstas en una sola transacción; repetirla no duplica nada |
-| Operaciones | Master con carpetas por estado en la barra lateral; un tablero por proyecto; plantillas con versión; fases, tareas, subtareas y dependencias; hitos; entregables con revisiones; equipo; calendario |
-| Finanzas | Cuotas; cobros parciales y anulación; cobro en pesos de cuotas en UF; acuerdos de reparto con vigencia; liquidaciones y pagos; gastos, rendiciones y gastos fijos; flujo de caja derivado |
-| Dirección | Indicadores con definición y enlace a sus registros; alertas; tareas generales; aprobaciones; actividad; supervisión de automatizaciones y de LIV |
-| Documentos | Versiones, enlaces, almacenamiento en disco o S3, descarga autorizada |
-| Portal | Publicación explícita, accesos revocables con vencimiento, documentos autorizados |
-| Plataforma | Roles, API v1, propuestas, importación con conciliación, respaldos, despliegue en contenedores |
+| Capacidad | Estado | Evidencia o qué falta |
+|---|---|---|
+| Correcciones H2 a H5 de 9a4dd15 | VERIFICADA | [Informe](correcciones-9a4dd15.md) |
+| Usuario de base por proceso (H1) | VERIFICADA en contenedores; PENDIENTE DE CONFIGURACIÓN EXTERNA | Falta instalar en el VPS |
+| Claves de archivos separadas (H1) | VERIFICADA con un S3 de prueba; PENDIENTE DE CONFIGURACIÓN EXTERNA | Faltan el bucket y sus dos credenciales |
+| Contratos de módulos y operaciones | VERIFICADA | [Contratos](contratos/README.md); las pruebas fallan ante un desvío |
+| API v1 y OpenAPI | VERIFICADA | [openapi.json](openapi.json). Falta probarla desde LIV |
+| Correlación de punta a punta | VERIFICADA | [Trazabilidad](observabilidad.md) |
+| Visibilidad de eventos por área | VERIFICADA | [Matriz](matriz-permisos.md) |
+| Registro técnico sin datos sensibles, con rotación | VERIFICADA | Falta observar su volumen con uso real |
+| Métricas | VERIFICADA | Sin historia ni gráficos |
+| Panel de soporte y diagnóstico saneado | VERIFICADA | `/soporte`, con un rol propio |
+| Alertas internas | VERIFICADA; PENDIENTE DE CONFIGURACIÓN EXTERNA | Faltan canal, responsables y horarios |
+| Monitor externo | VERIFICADA contra una instalación local; PENDIENTE DE CONFIGURACIÓN EXTERNA | Falta dónde instalarlo |
+| Respaldo y verificación de restauración | VERIFICADA en contenedores; PENDIENTE DE CONFIGURACIÓN EXTERNA | Falta programarlos en el VPS |
+| Copia fuera del VPS | IMPLEMENTADA; PENDIENTE DE CONFIGURACIÓN EXTERNA | Nunca se probó con un destino real |
+| Actualizar y revertir | VERIFICADA en contenedores | También con una versión rota y una migración incompatible |
+| Controles de código | VERIFICADA | `npm run auditar` y GitHub. CodeQL depende de que esté habilitado en el repositorio |
+| Procedimientos | IMPLEMENTADA | [Diez](procedimientos/README.md). Falta un simulacro con las personas responsables |
+| Objetivos de servicio | PENDIENTE DE CONFIGURACIÓN EXTERNA | Son [propuestas](observabilidad.md), sin medir |
 
-## Falta
+## Áreas
 
-**Antes de usar datos reales**
-- Conciliar los registros de Monday y decidir cómo entran las cuotas y cobros históricos.
-- Validar con ustedes las reglas marcadas como supuestos en [arquitectura.md](arquitectura.md).
-- Instalar en el VPS, con DNS, certificados, bucket real, copia externa de respaldos y monitoreo.
-- Segundo factor de autenticación y recuperación de clave por correo. Hoy un administrador crea las cuentas y entrega la clave.
+La interfaz son **tableros**: grupos con color, celdas editables, subelementos, sumas, filtros, acciones en lote, exportación a CSV, Kanban y calendario. El detalle, la conversación y el historial se abren a la derecha.
 
-**Tableros**
-- Crear columnas propias, reordenarlas o cambiar su ancho.
-- Compartir una vista: los filtros, el orden y las columnas visibles se recuerdan solo en cada navegador.
-- Reordenar filas arrastrando y mover una tarea a otra fase con el ratón. La fase se cambia en su columna.
-- Mencionar personas o adjuntar archivos en la conversación, y avisar de los comentarios nuevos.
-- Cada tablero carga hasta 500 filas y avisa si hay más.
+| Área | Estado | Incluye |
+|---|---|---|
+| Comercial | VERIFICADA | Clientes y contactos; oportunidades y licitaciones; seguimientos; presupuestos con versiones, impuestos, vigencia y cuotas; aprobación con documento; pérdida con motivo; panel |
+| Adjudicación | VERIFICADA | Crea proyecto y cuotas previstas en una sola transacción; repetirla no duplica nada |
+| Operaciones | VERIFICADA | Master; un tablero por proyecto; plantillas con versión; fases, tareas, subtareas y dependencias; hitos; entregables con revisiones; equipo; calendario |
+| Finanzas | VERIFICADA | Cuotas; cobros parciales y anulación; cuotas en UF cobradas en pesos; acuerdos con vigencia; liquidaciones y pagos; gastos y rendiciones; flujo de caja derivado |
+| Dirección | VERIFICADA | Indicadores con definición y enlace a sus registros; alertas; tareas generales; aprobaciones; actividad; supervisión de automatizaciones y de LIV |
+| Documentos | VERIFICADA | Versiones, enlaces, disco o S3, descarga autorizada |
+| Portal | VERIFICADA | Publicación explícita, accesos revocables con vencimiento, documentos autorizados |
+| Importación desde Monday | VERIFICADA con archivos sintéticos y el inventario entregado | Falta exportar y conciliar los registros |
 
-**Funciones pendientes**
-- Documento de estado de pago para clientes, facturación electrónica y emisión del presupuesto en PDF.
-- Consulta automática del valor de la UF; conversión entre dólares y pesos.
-- Reversar un cobro ya distribuido; repetir gastos fijos automáticamente.
+## Pendientes para producción
+
+**Decisiones de ustedes**
+1. Responsables de soporte, de Finanzas y de Dirección para las alertas, con horario y canal.
+2. Dónde corre el monitor externo y a dónde van las copias.
+3. Los objetivos de disponibilidad, pérdida y recuperación.
+4. Las reglas marcadas como supuestos en [arquitectura.md](arquitectura.md).
+5. Cómo entran las cuotas y los cobros históricos de Monday.
+
+**Configuración externa**
+1. VPS, cortafuegos, DNS y certificados.
+2. Bucket con versionado y sus dos credenciales.
+3. Copia externa cifrada de los respaldos y copia de `.env` fuera del VPS.
+4. Monitor externo, canal de avisos y un simulacro de recuperación completo.
+
+**Desarrollo**
+1. Segundo factor y recuperación de clave por correo. Hoy un administrador crea las cuentas y entrega la clave.
+2. Límite de frecuencia en la API y credenciales de servicio restringidas a proyectos concretos.
+3. Reverso de un cobro ya distribuido.
+4. Prueba de carga y una prueba de intrusión hecha por un tercero.
+
+## Funciones pendientes
+
+- **Tableros:** columnas propias, vistas compartidas, reordenar arrastrando, menciones y avisos de comentarios. Cada tablero carga hasta 500 filas y avisa si hay más.
+- Estado de pago para clientes, facturación electrónica y presupuesto en PDF.
+- Consulta automática del valor de la UF; conversión entre dólares y pesos; repetir gastos fijos.
 - Registro de horas y costos completos, sin los cuales no se informa rentabilidad.
-- Envío de correos: las alertas y los enlaces del portal se ven en SOREN, no se envían.
+- Envío de correos.
 - Visor IFC y subida directa al bucket de modelos muy pesados. Hoy el límite es de 50 MB por archivo; para más, un enlace.
-- Límite de frecuencia en la API y credenciales de servicio restringidas a proyectos concretos.
-- Usuario de base de datos con menos privilegios para el proceso del portal.
 - Rediseñar las automatizaciones de Monday. Ninguna se copió.
-
-## Verificado
-
-- 49 pruebas automáticas sobre PostgreSQL real: permisos, aislamiento entre clientes y organizaciones, transacciones simultáneas, cálculos, idempotencia, API, importación y edición por celda.
-- Instalación de producción en contenedores en un equipo de desarrollo, con HTTPS local y un emulador de S3: ingreso, flujo comercial completo, dos adjudicaciones simultáneas, cobro parcial, publicación, descarga por el cliente y revocación.
-- Reinicio de todos los contenedores con los datos intactos, respaldo y restauración en una base nueva.
-- 41 direcciones en escritorio y en celular (390 px) sin errores ni desbordes.
-- Los tableros en navegador: edición por celda, lote, subtareas, filtros, Kanban, panel, diálogos con motivo y un colaborador sin acceso a Finanzas.
-- El inventario real de tableros, cargado en una base temporal que después se eliminó.
 
 ## Sin verificar
 
-- La instalación en contenedores con los tableros: su recorrido completo se hizo con la interfaz anterior.
-- El VPS, los dominios, los certificados públicos y un proveedor S3 real.
-- Monday en línea: solo se usaron los archivos entregados.
-- La integración con LIV desde su lado.
+- El VPS, los dominios, los certificados públicos, un proveedor S3 real y `rclone`.
+- Monday en línea y la integración desde el lado de LIV.
 - Rendimiento con muchos usuarios o datos.
 - La letra en un equipo con Segoe UI: aquí solo se vio con Selawik, su sustituta de iguales medidas.

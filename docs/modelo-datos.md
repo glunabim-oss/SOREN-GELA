@@ -1,6 +1,6 @@
 # Modelo de datos
 
-El esquema completo está en `src/datos/esquema.ts`; las reglas que no se expresan ahí (disparadores y vistas) en `src/datos/migraciones/0001_reglas.sql`.
+El esquema completo está en `src/datos/esquema.ts`; las reglas que no se expresan ahí (disparadores y vistas) en `0001_reglas.sql` y `0004_protecciones.sql`, dentro de `src/datos/migraciones/`.
 
 ```
 organización ─ usuarios (membresías con roles) ─ credenciales de servicio
@@ -13,7 +13,8 @@ cliente ─ contactos
                   ├ acuerdos de reparto ─ liquidaciones ─ pagos a participantes
                   ├ gastos
                   └ publicaciones ─ accesos del portal
-transversal: propuestas, auditoría, trabajos, idempotencia, importaciones, referencias externas
+técnico: trabajos ─ intentos · incidentes · procesos · respaldos · alertas técnicas
+transversal: propuestas, auditoría, idempotencia, importaciones, referencias externas
 ```
 
 ## Identidad y unicidad

@@ -3,19 +3,46 @@
 Un monolito modular en TypeScript: Next.js para la web y la API, PostgreSQL para los datos, y un proceso aparte para las automatizaciones. No usa Redis ni buscador externo: la cola de trabajos vive en PostgreSQL.
 
 ```
-src/dominio        Reglas puras: dinero, códigos, estados, permisos. Sin base de datos.
-src/modulos        Casos de uso por área. Aquí se autoriza, se valida, se abre la transacción y se audita.
-src/datos          Esquema, migraciones y conexión.
-src/integraciones  Almacenamiento de archivos (disco o S3).
-src/web            Sesión, acciones de servidor y entrada común de la API.
-src/app, src/ui    Páginas y componentes.
-src/trabajos       Proceso de automatización.
-src/comandos       Migrar, crear administrador, importar y cargar la demostración.
+navegador ─┐                        ┌─ src/modulos ─→ src/datos ─→ PostgreSQL
+           ├→ src/app ─→ src/web ───┤     │   └────→ src/integraciones ─→ archivos, avisos
+LIV (API) ─┘     └─→ src/ui         │     └────────→ src/dominio (reglas puras)
+                                    │
+           src/trabajos (worker) ───┘   src/contratos y src/observabilidad envuelven cada operación
 ```
 
-La interfaz, la API y las automatizaciones llaman a los mismos casos de uso. Ninguna página ni ruta calcula importes o decide permisos por su cuenta.
+| Carpeta | Responsabilidad | Puede usar |
+|---|---|---|
+| `src/dominio` | Reglas puras: dinero, códigos, estados, permisos, errores | Nada |
+| `src/contratos` | Contrato de cada operación, ficha de cada módulo y API pública | dominio, observabilidad |
+| `src/observabilidad` | Correlación, registro técnico, métricas y clasificación de fallos | dominio |
+| `src/modulos` | Casos de uso. Aquí se autoriza, se valida, se abre la transacción y se audita | Todo lo anterior, datos, integraciones |
+| `src/datos` | Esquema, migraciones, conexión y privilegios por proceso | dominio, observabilidad |
+| `src/integraciones` | Adaptadores: archivos (disco o S3) y avisos | dominio, observabilidad |
+| `src/web` | Sesión, acciones de servidor y entrada común de la API | módulos, dominio |
+| `src/app`, `src/ui` | Páginas, rutas y componentes | web, módulos, dominio |
+| `src/trabajos` | Proceso de automatización | módulos, datos, observabilidad |
+| `src/comandos` | Órdenes de instalación y mantenimiento | módulos, datos, dominio, observabilidad |
+| `src/base` | Utilidades sin negocio, cada una con un propósito concreto | Nada |
+
+La interfaz, la API y las automatizaciones llaman a los mismos casos de uso. Ninguna página ni ruta calcula importes, decide permisos o consulta la base. `npm run auditar` comprueba esta tabla, los ciclos y qué módulo escribe en cada tabla.
+
+## Módulos
+
+Cada módulo tiene una [ficha de contrato](contratos/README.md) con su responsabilidad, tablas, dependencias, reglas y transacciones, y una matriz de sus operaciones. Un módulo solo escribe en sus tablas; las excepciones están declaradas con su motivo. La principal es la adjudicación, que crea en una sola transacción el proyecto, su plan y sus cuotas.
+
+## Procesos
+
+| Proceso | Atiende | Usuario de base | Archivos |
+|---|---|---|---|
+| gestion | Interfaz interna y API | `soren_gestion` | Lee y escribe |
+| portal | Portal del cliente | `soren_portal`: solo lo publicado | Lee |
+| worker | Alertas, limpieza y supervisión | `soren_worker`: no modifica negocio | Sin acceso |
+| migrar | Solo al instalar | `soren_migraciones`: dueño de las tablas | Sin acceso |
+| respaldos | Guion del servidor | `soren_respaldo`: solo lee | Sin acceso |
 
 ## Decisiones
+
+El [registro de decisiones](decisiones.md) explica cada una y el costo que acepta. Las que dan forma al negocio:
 
 | Decisión | Motivo |
 |---|---|
@@ -38,7 +65,7 @@ La interfaz toma de Monday la forma de trabajar, no la forma de guardar. Un tabl
 
 ## Permisos
 
-Cada persona tiene uno o más roles: Administrador, Dirección, Comercial, Finanzas, Operaciones o Colaborador. El detalle está en `src/dominio/permisos.ts` y se ve en Configuración. Un Colaborador solo ve los proyectos donde está en el equipo, y nunca Finanzas. Un registro ajeno responde «no existe», para no revelar que está ahí.
+Cada persona tiene uno o más roles: Administrador, Dirección, Comercial, Finanzas, Operaciones, Colaborador o Soporte. El detalle está en la [matriz de permisos](matriz-permisos.md) y se ve en Configuración. Soporte ve el estado técnico y nada del negocio. Un Colaborador solo ve los proyectos donde está en el equipo, y nunca Finanzas. Un registro ajeno responde «no existe», para no revelar que está ahí.
 
 Toda escritura registra al actor: persona, servicio (LIV), automatización o cliente del portal.
 
@@ -47,15 +74,12 @@ Toda escritura registra al actor: persona, servicio (LIV), automatización o cli
 - Claves con scrypt. Los tokens de sesión, portal y servicio se guardan solo como resumen SHA-256.
 - Cookies `HttpOnly`, `SameSite=Lax` y, con HTTPS, `Secure` con prefijo `__Host-`: la del portal no sirve en gestión ni al revés.
 - Límite de intentos de ingreso, política de contenido con nonce y comprobación de origen en escrituras con cookie.
+- Cada proceso tiene su propio usuario de base y su propia clave de archivos.
 - Archivos siempre privados. Cada descarga comprueba el permiso y se entrega como adjunto.
 
 ## Identidad visual
 
-SOREN usa el formato GELA Engineering Lab, el mismo de LIV: fondo claro, el marino `#002047` y el cian `#03b3fe` del logo, botones con degradado azul y hojas blancas redondeadas con sombra suave. Reemplaza al verde oscuro del encargo inicial.
-
-- Los colores, medidas y letra están en las variables de `:root`, en `src/app/globals.css`. Los valores vienen de `ui/cara.css` de LIV; si GELA cambia, hay que cambiarlos en los dos repositorios.
-- `src/ui/marca/` guarda copias del logo (`gela.svg`), del plano de fondo y de la letra Selawik, que se usa donde no hay Segoe UI (licencia OFL 1.1, en `selawik-LICENCIA.txt`). SOREN no pide nada a LIV ni a internet para pintarse.
-- `nombre-soren.svg` son trazos de Josefin Sans (OFL 1.1) con el mismo grosor y degradado que el nombre de LIV. El icono es una S con el corte y la pieza cian del logo.
+SOREN usa el formato GELA, igual que LIV y sin depender de sus archivos ni de su servidor. Ver [identidad-visual.md](identidad-visual.md).
 
 ## Hechos, supuestos y pendientes
 
@@ -64,7 +88,7 @@ SOREN usa el formato GELA Engineering Lab, el mismo de LIV: fondo claro, el mari
 **Supuestos de esta entrega, reversibles:**
 - Cada oportunidad da origen a un solo proyecto.
 - El impuesto por defecto es 19 % y se puede cambiar por presupuesto.
-- El reparto se calcula sobre el neto cobrado, no sobre el total con impuesto.
+- El reparto se calcula sobre el neto cobrado, no sobre el total con impuesto, y sobre lo acumulado de cada cuota.
 - Rige el acuerdo de reparto vigente en la fecha del cobro.
 - Las series de códigos continúan después de 0167, 002E y 004M, los últimos visibles en el inventario.
 

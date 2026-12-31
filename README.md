@@ -6,7 +6,7 @@ Es una primera entrega. Lo terminado y lo pendiente está en [docs/estado.md](do
 
 ## Ejecutar en tu equipo
 
-Necesitas Node.js 22 y Docker (o un PostgreSQL 16 propio con un usuario que pueda crear bases).
+Necesitas Node.js 22 y Docker (o un PostgreSQL 16 propio con un usuario que pueda crear bases y usuarios).
 
 ```bash
 cp .env.example .env
@@ -49,19 +49,21 @@ npm run admin:crear -- "Mi empresa" correo@empresa.cl "Nombre Apellido"
 ## Comprobar cambios
 
 ```bash
-npm run typecheck && npm test
+npm test
 ```
 
-Las pruebas usan una base aparte (`DATABASE_URL_PRUEBAS`) que se crea sola y se vacía en cada ejecución.
+```bash
+npm run auditar
+```
+
+El primero ejecuta los arneses, cada uno en una base aislada. El segundo revisa tipos, arquitectura, seguridad, licencias y migraciones, y deja un informe con el commit exacto. Si cambias un contrato, un permiso o la API, regenera sus documentos con `npm run docs:generar`.
 
 ## Documentación
 
-| Documento | Contenido |
+| Para | Documentos |
 |---|---|
-| [Arquitectura](docs/arquitectura.md) | Decisiones, límites entre módulos, permisos y supuestos |
-| [Modelo de datos](docs/modelo-datos.md) | Entidades, estados, unicidad y política de archivo |
-| [Finanzas](docs/finanzas.md) | Porcentajes, redondeo, impuestos, UF, cobros y repartos |
-| [API para LIV](docs/api.md) | Autenticación, alcances, idempotencia y propuestas |
-| [Migración desde Monday](docs/migracion.md) | Formatos, conflictos y conciliación |
-| [Despliegue](docs/despliegue.md) | Instalación en el segundo VPS, respaldos y restauración |
-| [Estado](docs/estado.md) | Qué funciona, qué falta y qué no está verificado |
+| Entender | [Arquitectura](docs/arquitectura.md), [decisiones](docs/decisiones.md), [modelo de datos](docs/modelo-datos.md), [finanzas](docs/finanzas.md), [identidad visual](docs/identidad-visual.md) |
+| Integrar | [API para LIV](docs/api.md), [OpenAPI](docs/openapi.json), [catálogo de errores](docs/catalogo-errores.md), [migración desde Monday](docs/migracion.md) |
+| Auditar | [Contratos](docs/contratos/README.md), [matriz de permisos](docs/matriz-permisos.md), [arneses y controles](docs/pruebas.md), [correcciones de 9a4dd15](docs/correcciones-9a4dd15.md) |
+| Operar | [Despliegue](docs/despliegue.md), [trazabilidad y monitoreo](docs/observabilidad.md), [alertas](docs/alertas.md), [respaldo y recuperación](docs/respaldo-y-recuperacion.md), [procedimientos](docs/procedimientos/README.md) |
+| Saber qué falta | [Estado](docs/estado.md) |

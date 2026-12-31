@@ -5,6 +5,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest
 import { bd, cerrarBd } from "@/datos/conexion";
 import * as t from "@/datos/esquema";
 import { hoy } from "@/dominio/fechas";
+import { abrirVersion, subirArchivo } from "@/modulos/documentos";
 import * as fin from "@/modulos/finanzas";
 import { informarFallo, latir } from "@/modulos/incidentes";
 import type { Actor } from "@/modulos/nucleo";
@@ -48,6 +49,15 @@ describe("correlación", () => {
     expect(linea.ms).toBeGreaterThanOrEqual(0); expect(linea.registros[0]).toMatch(/^gasto:/);
     expect(lineas.join("")).not.toMatch(/reservado|98765/);
   });
+});
+
+it("una descarga deja anotado qué archivo se entregó, sin su nombre", async () => {
+  const p = await proyectoAdjudicado(admin), d = await subirArchivo(admin, { titulo: "Reservado", ambito: "proyecto", categoria: "plano", proyectoId: p.proyectoId }, { nombre: "reservado.pdf", tipoMime: "application/pdf", datos: Buffer.from("x") });
+  vi.stubEnv("REGISTRO_NIVEL", "info"); const lineas: string[] = [];
+  vi.spyOn(process.stdout, "write").mockImplementation((x) => { lineas.push(String(x)); return true; });
+  await abrirVersion(admin, d.versionId); vi.restoreAllMocks();
+  expect(JSON.parse(lineas.find((x) => x.includes("documentos.abrirVersion"))!)).toMatchObject({ actor: admin.id, registros: [`documento_version:${d.versionId}`] });
+  expect(lineas.join("")).not.toMatch(/reservado/i);
 });
 
 describe("saneado", () => {

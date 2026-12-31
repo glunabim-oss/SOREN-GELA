@@ -21,6 +21,8 @@ const global_ = globalThis as unknown as { __sorenContexto?: AsyncLocalStorage<C
 const almacen = (global_.__sorenContexto ??= new AsyncLocalStorage<Contexto>());
 
 export const contexto = () => almacen.getStore();
+/** Deja en el registro técnico qué registro se entregó cuando la operación no cambia nada, como una descarga. */
+export const anotarRegistro = (entidad: string, id: string) => { contexto()?.hechos.registros.push(`${entidad}:${id}`); };
 export const nuevaCorrelacion = () => randomUUID();
 export const esCorrelacion = (v: unknown): v is string => typeof v === "string" && /^[\w-]{8,64}$/.test(v);
 
