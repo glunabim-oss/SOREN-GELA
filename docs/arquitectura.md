@@ -39,6 +39,14 @@ Toda escritura registra al actor: persona, servicio (LIV), automatización o cli
 - Límite de intentos de ingreso, política de contenido con nonce y comprobación de origen en escrituras con cookie.
 - Archivos siempre privados. Cada descarga comprueba el permiso y se entrega como adjunto.
 
+## Identidad visual
+
+SOREN usa el formato GELA Engineering Lab, el mismo de LIV: fondo claro, el marino `#002047` y el cian `#03b3fe` del logo, botones con degradado azul y hojas blancas redondeadas con sombra suave. Reemplaza al verde oscuro del encargo inicial.
+
+- Los colores, medidas y letra están en las variables de `:root`, en `src/app/globals.css`. Los valores vienen de `ui/cara.css` de LIV; si GELA cambia, hay que cambiarlos en los dos repositorios.
+- `src/ui/marca/` guarda copias del logo (`gela.svg`), del plano de fondo y de la letra Selawik, que se usa donde no hay Segoe UI (licencia OFL 1.1, en `selawik-LICENCIA.txt`). SOREN no pide nada a LIV ni a internet para pintarse.
+- `nombre-soren.svg` son trazos de Josefin Sans (OFL 1.1) con el mismo grosor y degradado que el nombre de LIV. El icono es una S con el corte y la pieza cian del logo.
+
 ## Hechos, supuestos y pendientes
 
 **Comprobado en la auditoría entregada:** códigos repetidos, estados contradictorios entre Master y carpetas, montos previstos en columnas de recibido, y automatizaciones con referencias ausentes. Cada punto tiene una regla o una restricción que lo impide aquí.

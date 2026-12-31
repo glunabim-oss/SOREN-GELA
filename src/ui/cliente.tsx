@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { createContext, useCallback, useContext, useEffect, useId, useRef, useState, useTransition, type ReactNode } from "react";
+import { Dibujo } from "@/ui/marca";
 import { aTexto, aUnidades, formatear, leerNumeroLocal, repartir, sumaPorcentajes, type Moneda } from "@/dominio/dinero";
 import type { Resultado } from "@/web/ejecutar";
 
@@ -35,14 +36,13 @@ export function Navegacion({ enlaces, pie }: { enlaces: Enlace[]; pie: ReactNode
   const dentro = (e: Enlace) => (e.ruta === "/" ? ruta === "/" : ruta === e.ruta || ruta.startsWith(`${e.ruta}/`)) || (e.ruta === "/operaciones" && ruta.startsWith("/proyectos/"));
   return <>
     <aside className="lateral" id="navegacion" data-abierto={abierto}>
-      <Link href="/" className="marca"><b>SOREN</b><span>Intelligent Workspace</span></Link>
       <nav className="nav" aria-label="Principal"><ul>{enlaces.map((e) => <li key={e.ruta}>
-        <Link href={e.ruta} data-activa={dentro(e)} aria-current={ruta === e.ruta ? "page" : undefined}>{e.texto}</Link>
+        <Link href={e.ruta} data-activa={dentro(e)} aria-current={ruta === e.ruta ? "page" : undefined}><Dibujo de={e.ruta} />{e.texto}</Link>
         {e.hijos && dentro(e) && <ul>{e.hijos.map((h) => <li key={h.ruta}><Link href={h.ruta} aria-current={ruta === h.ruta || (h.ruta !== e.ruta && ruta.startsWith(`${h.ruta}/`)) ? "page" : undefined}>{h.texto}</Link></li>)}</ul>}
       </li>)}</ul></nav>
       <div className="lateral-pie">{pie}</div>
     </aside>
-    <button type="button" className="boton menu-boton" style={{ position: "fixed", right: 12, bottom: 12, zIndex: 41, background: "var(--superficie-2)" }} aria-expanded={abierto} aria-controls="navegacion" onClick={() => setAbierto(!abierto)}>{abierto ? "Cerrar menú" : "Menú"}</button>
+    <button type="button" className="boton principal menu-boton" aria-expanded={abierto} aria-controls="navegacion" onClick={() => setAbierto(!abierto)}>{abierto ? "Cerrar menú" : "Menú"}</button>
   </>;
 }
 export function Pestanas({ base, items }: { base: string; items: { ruta: string; texto: string }[] }) {

@@ -46,4 +46,4 @@
 - Monday en línea: solo se usaron los archivos entregados.
 - La integración con LIV desde su lado.
 - Rendimiento con muchos usuarios o datos.
-- La imagen de referencia visual, que no llegó con los adjuntos. Los colores siguen la descripción escrita.
+- La letra en un equipo con Segoe UI: aquí solo se vio con Selawik, su sustituta de iguales medidas.

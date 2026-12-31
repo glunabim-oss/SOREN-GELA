@@ -3,6 +3,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import type { Permiso } from "@/dominio/permisos";
 import { Avisos, Navegacion, type Enlace } from "@/ui/cliente";
+import { LogoGela, NombreSoren } from "@/ui/marca";
 import { salir } from "@/web/acciones/cuenta";
 import { exigirSesion } from "@/web/sesion";
 
@@ -18,9 +19,9 @@ const MENU: (Enlace & { permiso?: Permiso })[] = [
 export default async function Interno({ children }: { children: ReactNode }) {
   const { actor, organizacion } = await exigirSesion();
   const enlaces = MENU.filter((m) => !m.permiso || actor.permisos.has(m.permiso)).map(({ permiso: _, ...m }) => m);
-  return <Avisos><a className="saltar" href="#contenido">Ir al contenido</a><div className="marco">
+  return <Avisos><a className="saltar" href="#contenido">Ir al contenido</a><header className="barra"><Link href="/" className="marca"><LogoGela alto={36} /><NombreSoren alto={24} /></Link><Form action="/buscar" role="search"><label><span className="oculto">Buscar en SOREN</span><input type="search" name="q" placeholder="Buscar proyectos, clientes o tareas" /></label></Form>{organizacion.esDemostracion && <strong className="barra-demo">Datos de demostración</strong>}</header>
+  <div className="marco">
     <Navegacion enlaces={enlaces} pie={<><span>{actor.nombre}</span><Link href="/clave">Cambiar clave</Link><form action={salir}><button className="boton chico">Cerrar sesión</button></form></>} />
-    <div><div className="barra"><Form action="/buscar" role="search"><label><span className="oculto">Buscar en SOREN</span><input type="search" name="q" placeholder="Buscar proyectos, clientes o tareas" /></label></Form>{organizacion.esDemostracion && <strong className="barra-demo">Datos de demostración</strong>}</div>
-      <main id="contenido" className="contenido">{children}</main></div>
+    <main id="contenido" className="contenido">{children}</main>
   </div></Avisos>;
 }

@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { etiqueta, siguientes, type MAPAS } from "@/dominio/estados";
 import { formatearFecha, formatearMomento, hoy } from "@/dominio/fechas";
 import type { Indicador } from "@/modulos/direccion";
+import { LogoGela, NombreSoren } from "@/ui/marca";
 
 const TONO: Record<string, string> = {
   en_desarrollo: "info", en_curso: "info", enviado: "info", propuesta_enviada: "info", en_revision: "info", parcial: "info", ejecutando: "info", prevista: "hueco", pendiente: "hueco", nueva: "hueco", borrador: "hueco", en_cola: "hueco",
@@ -16,6 +17,10 @@ export const Momento = ({ v }: { v: string | Date }) => <time className="nowrap"
 export function Avance({ hechas, total }: { hechas: number; total: number }) {
   if (!total) return <span className="tenue menor">Sin tareas</span>;
   return <span className="avance"><i style={{ "--v": `${Math.round((hechas / total) * 100)}%` } as React.CSSProperties} aria-hidden /><span>{hechas} de {total}</span></span>;
+}
+/** Pantallas sin navegación (ingreso, clave, avisos): nombre arriba, hoja blanca y el logo de GELA al pie, como la entrada de LIV. */
+export function Acceso({ lema, children }: { lema?: string; children: ReactNode }) {
+  return <main className="acceso"><div><NombreSoren alto={44} />{lema && <p className="lema">{lema}</p>}<div className="hoja">{children}</div></div><span className="casa"><LogoGela alto={28} /></span></main>;
 }
 export function Encabezado({ titulo, descripcion, migas, children }: { titulo: ReactNode; descripcion?: ReactNode; migas?: { ruta: string; texto: string }[]; children?: ReactNode }) {
   return <header className="encabezado"><div>{migas && <nav className="migas" aria-label="Ubicación">{migas.map((m) => <Link key={m.ruta} href={m.ruta}>{m.texto}</Link>)}</nav>}<h1>{titulo}</h1>{descripcion && <p className="tenue">{descripcion}</p>}</div>{children && <div className="acciones">{children}</div>}</header>;
