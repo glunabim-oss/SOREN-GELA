@@ -24,12 +24,13 @@ export default async function Soporte({ searchParams }: { searchParams: Promise<
   const { instalacion: i, procesos, cola, respaldo } = p.estado, revision = /^[0-9a-f]{7,40}$/.test(i.revision) ? i.revision : "main";
   const guia = (x: string) => `https://github.com/glunabim-oss/SOREN-GELA/blob/${revision}/docs/procedimientos/${x}.md`;
   const m = procesos.toSorted((a, b) => a.segundos - b.segundos).find((x) => x.detalle.recursos)?.detalle.recursos, conCasos = p.consistencia.filter((x) => x.casos);
+  const vigilando = procesos.some((x) => x.tipo === "worker" && x.segundos <= 180 && !x.detenido);
   return <>
     <Encabezado titulo="Soporte técnico" descripcion={`Versión ${i.version}, revisión ${revision === "main" ? "sin identificar" : revision.slice(0, 12)}, ambiente de ${i.ambiente}.`}><form action="/soporte/paquete" method="post"><button className="boton">Descargar diagnóstico</button></form></Encabezado>
 
     <Seccion titulo="Ahora" nota={p.canal ? undefined : "No hay un canal de avisos configurado: las alertas solo se ven aquí."}>
       {p.actuales.length ? <Tabla filas={p.actuales.map((x) => ({ id: x.clave + x.detalle, ...x, ...ALERTAS_TECNICAS[x.clave] }))} vacio={null} columnas={[{ t: "Qué ocurre", v: (x) => <span className="fuerte">{x.titulo}</span> }, { t: "Detalle", v: (x) => x.detalle }, { t: "Severidad", v: (x) => <Estado v={x.severidad} texto={NIVEL[x.severidad]} /> }, { t: "Qué hacer", v: (x) => <a href={guia(x.procedimiento)} target="_blank" rel="noreferrer">Ver procedimiento</a> }]} />
-        : <Vacio titulo="Sin problemas detectados">Las condiciones se evalúan cada minuto.</Vacio>}
+        : <Vacio titulo="Sin problemas detectados">{vigilando ? "Las condiciones se evalúan cada minuto." : "Es el resultado al abrir esta página. El worker no está en marcha, así que nadie las vigila ni avisará."}</Vacio>}
     </Seccion>
 
     <Seccion titulo="Servicios">

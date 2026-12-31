@@ -16,8 +16,15 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
-      # El arnés de recuperación usa pg_dump y pg_restore, que deben ser de la misma versión que el servidor.
-      - run: test -x /usr/lib/postgresql/16/bin/pg_dump && echo /usr/lib/postgresql/16/bin >> "$GITHUB_PATH"
+      # El arnés de recuperación usa pg_dump y pg_restore, que deben ser de la misma versión que el servidor: se toman de su imagen.
+      - run: |
+          mkdir -p "$RUNNER_TEMP/pg"
+          for x in pg_dump pg_restore; do
+            printf '#!/bin/sh\nexec docker run --rm --network host --user "$(id -u)" -v /tmp:/tmp postgres:16-alpine %s "$@"\n' "$x" > "$RUNNER_TEMP/pg/$x"
+            chmod +x "$RUNNER_TEMP/pg/$x"
+          done
+          echo "$RUNNER_TEMP/pg" >> "$GITHUB_PATH"
+          PATH="$RUNNER_TEMP/pg:$PATH" pg_dump --version
       - run: cp .env.example .env && npm ci
       - run: npm run typecheck
       - run: npm test
