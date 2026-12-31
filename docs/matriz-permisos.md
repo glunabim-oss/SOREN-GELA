@@ -78,6 +78,7 @@ Cada proceso se conecta con el suyo. `soren_migraciones` es dueño de las tablas
 | `credenciales_servicio` | SELECT, INSERT, UPDATE |  |  | SELECT |
 | `cuotas` | SELECT, INSERT, UPDATE (fecha_prevista, anulada_en, anulada_motivo, actualizado_en) | SELECT |  | SELECT |
 | `cuotas_situacion` | SELECT | SELECT |  | SELECT |
+| `despliegue_eventos` | SELECT | SELECT |  | SELECT, INSERT |
 | `documento_versiones` | SELECT, INSERT |  | SELECT (id, clave_almacen, nombre_archivo, tipo_mime, bytes) | SELECT |
 | `documentos` | SELECT, INSERT, UPDATE |  |  | SELECT |
 | `entregable_revisiones` | SELECT, INSERT |  |  | SELECT |

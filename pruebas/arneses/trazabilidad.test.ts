@@ -121,7 +121,7 @@ describe("soporte", () => {
 });
 
 describe("alertas técnicas", () => {
-  const base = (x: Partial<sop.EstadoTecnico> = {}): sop.EstadoTecnico => ({ instalacion: { version: "1", revision: "x", ambiente: "produccion" }, cola: { en_cola: 0, ejecutando: 0, revision_manual: 0, espera_segundos: 0 }, incidentesAbiertos: 0, baseMb: 1,
+  const base = (x: Partial<sop.EstadoTecnico> = {}): sop.EstadoTecnico => ({ instalacion: { version: "1", revision: "x", ambiente: "produccion" }, cola: { en_cola: 0, ejecutando: 0, revision_manual: 0, espera_segundos: 0 }, incidentesAbiertos: 0, baseMb: 1, esquema: { base: 6, codigo: 6, ultima: "x" }, despliegue: { estado: "instalada", version: "1", minutos: 99 },
     respaldo: { ultimo: "x", horas: 3, externo_horas: 3, restauracion: "x", restauracion_dias: 2 }, procesos: (["worker", "gestion", "portal"] as const).map((tipo) => ({ id: tipo, tipo, version: "1", revision: "x", ambiente: "produccion", iniciado: "x", segundos: 20, detenido: null, detalle: {} })), ...x });
   const claves = (x: sop.EstadoTecnico, extra = {}) => sop.condiciones(x, extra).map((c) => c.clave);
   it("un sistema sano no alerta y cada condición se detecta", () => {

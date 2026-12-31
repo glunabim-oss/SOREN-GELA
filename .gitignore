@@ -12,5 +12,4 @@ next-env.d.ts
 /despliegue/respaldos/
 /despliegue/importaciones/
 /auditoria/
-/despliegue/.bloqueo
-/despliegue/.version-anterior
+/despliegue/.estado/

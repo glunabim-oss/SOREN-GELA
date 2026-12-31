@@ -50,7 +50,7 @@ export const incidentes = modulo({ responsabilidad: "Registro de fallos técnico
 export const consistencia = modulo({ responsabilidad: "Comprueba que los datos de negocio cuadren. Solo lee: informa y nunca corrige.", tablas: [], usa: ["nucleo"], reglas: ["Una inconsistencia de negocio se escala a una persona; reiniciar un proceso no la resuelve."], transacciones: "Solo lee." }, {});
 export const soporte = modulo({
   responsabilidad: "Estado de la plataforma, supervisión, alertas técnicas y paquete de diagnóstico.",
-  tablas: ["alertas_tecnicas", "respaldos"], escribeFuera: { incidentes: "Los marca como atendidos y borra los antiguos.", procesos: "Borra los latidos antiguos.", trabajos: "Borra los terminados hace más de 90 días.", trabajo_intentos: "Se borran con su trabajo.", alertas: "Borra las resueltas hace más de 180 días." }, usa: ["nucleo", "consistencia"],
+  tablas: ["alertas_tecnicas", "respaldos", "despliegue_eventos"], escribeFuera: { incidentes: "Los marca como atendidos y borra los antiguos.", procesos: "Borra los latidos antiguos.", trabajos: "Borra los terminados hace más de 90 días.", trabajo_intentos: "Se borran con su trabajo.", alertas: "Borra las resueltas hace más de 180 días." }, usa: ["nucleo", "consistencia"],
   reglas: ["No permite consultas SQL ni comandos.", "No modifica importes, permisos ni auditoría.", "El paquete no incluye secretos, nombres de clientes ni documentos."],
   transacciones: "Las comprobaciones solo leen. Cada evaluación de alertas se confirma completa.",
 }, {

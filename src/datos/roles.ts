@@ -34,7 +34,7 @@ export const TABLAS: Record<string, Privilegios> = {
   propuestas: { gestion: "siu" }, alertas: { gestion: "s", worker: "siud" }, idempotencia: { gestion: "si", worker: "s(creado_en) d" },
   trabajos: { gestion: "siu", worker: "siud" }, trabajo_intentos: { gestion: "s", worker: "siud" },
   incidentes: { gestion: "s u(resuelto_en)", worker: "s u(resuelto_en) d" }, procesos: { gestion: "s", worker: "sd" },
-  respaldos: { gestion: "s", worker: "s", respaldo: "si" }, alertas_tecnicas: { gestion: "s", worker: "siud" },
+  respaldos: { gestion: "s", worker: "s", respaldo: "si" }, despliegue_eventos: { gestion: "s", worker: "s", respaldo: "si" }, alertas_tecnicas: { gestion: "s", worker: "siud" },
   portal_accesos: { gestion: "siu", portal: "s(id,organizacion_id,cliente_id,nombre,token_hash,expira_en,revocado_en) u(ultimo_uso_en)" },
   portal_acceso_proyectos: { gestion: "si", portal: "s" },
   portal_sesiones: { gestion: "sd", worker: "s(expira_en) d", portal: "sid" },
@@ -63,7 +63,9 @@ export async function aplicarRoles(cliente: pg.Client, prefijo = process.env.ROL
       for (const [tabla, p] of Object.entries(TABLAS)) if (p[r]) await cliente.query(`GRANT ${interpretarPrivilegios(p[r]!).join(", ")} ON public.${pg.escapeIdentifier(tabla)} TO ${rol}`);
       // Copiar la base exige leerla completa, incluido el historial de migraciones; no puede modificar nada más que su propio registro.
       if (r === "respaldo") await cliente.query(`GRANT SELECT ON ALL TABLES IN SCHEMA public TO ${rol}; GRANT SELECT ON ALL SEQUENCES IN SCHEMA public TO ${rol}; GRANT USAGE ON SCHEMA drizzle TO ${rol}; GRANT SELECT ON ALL TABLES IN SCHEMA drizzle TO ${rol}; GRANT SELECT ON ALL SEQUENCES IN SCHEMA drizzle TO ${rol}`);
-      else for (const f of FUNCIONES) await cliente.query(`GRANT EXECUTE ON FUNCTION public.${f} TO ${rol}`);
+      // Para comparar el esquema de la base con el que espera la versión instalada.
+      if (r === "gestion" || r === "worker") await cliente.query(`GRANT USAGE ON SCHEMA drizzle TO ${rol}; GRANT SELECT ON drizzle.__drizzle_migrations TO ${rol}`);
+      if (r !== "respaldo") for (const f of FUNCIONES) await cliente.query(`GRANT EXECUTE ON FUNCTION public.${f} TO ${rol}`);
     }
     await cliente.query("commit");
   } catch (e) { await cliente.query("rollback"); throw e; }

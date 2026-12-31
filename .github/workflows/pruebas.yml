@@ -1,7 +1,9 @@
+# Un cambio se comprueba y, ya integrado en main, se publica: misma ejecución, mismo commit y la misma imagen que se probó.
 name: Pruebas
 on:
   pull_request:
   push: { branches: [main] }
+  workflow_dispatch:
 permissions: { contents: read }
 jobs:
   pruebas:
@@ -38,14 +40,75 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
       - run: npm ci && npx next typegen
+      # Lo que llega al servidor declara su versión y qué cambia para las personas. La política está en docs/versionado.md
+      - if: github.event_name == 'pull_request'
+        run: npm run -s entrega -- comprobar "$BASE"
+        env: { BASE: "${{ github.event.pull_request.base.sha }}" }
       - run: npm run auditar
         env: { AUDITORIA_BASE: "${{ github.event.pull_request.base.sha }}" }
       - if: always()
         run: cat auditoria/informe.md >> "$GITHUB_STEP_SUMMARY"
 
-  despliegue:
+  # Se construye una sola vez. Lo que se prueba y lo que se publica es este archivo.
+  imagen:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: shellcheck -x -P SCRIPTDIR despliegue/*.sh && shellcheck -x -P despliegue pruebas/despliegue/instalar.sh
-      - run: ./pruebas/despliegue/instalar.sh
+      - run: |
+          docker build --build-arg SOREN_VERSION="$(node -p 'require("./package.json").version')" --build-arg SOREN_REVISION="$GITHUB_SHA" --build-arg SOREN_CONSTRUIDA="$(date -u +%Y-%m-%dT%H:%M:%SZ)" -t soren:candidata .
+          docker save soren:candidata | gzip > "$RUNNER_TEMP/imagen.tar.gz"
+      - uses: actions/upload-artifact@v4
+        with: { name: imagen, path: "${{ runner.temp }}/imagen.tar.gz", retention-days: 3, compression-level: 0, overwrite: true }
+
+  despliegue:
+    needs: imagen
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix: { arnes: [instalar.sh, entregas.sh actualizar, entregas.sh fallas, entregas.sh incompatibles] }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - if: matrix.arnes == 'instalar.sh'
+        run: shellcheck -x -P SCRIPTDIR despliegue/*.sh scripts/publicar.sh && shellcheck -x -P despliegue pruebas/despliegue/*.sh
+      - uses: actions/download-artifact@v4
+        with: { name: imagen, path: "${{ runner.temp }}" }
+      - run: docker load --input "$RUNNER_TEMP/imagen.tar.gz" && ./pruebas/despliegue/${{ matrix.arnes }}
+        env: { SOREN_IMAGEN: "soren:candidata" }
+
+  codeql:
+    permissions: { contents: read, security-events: write, actions: read }
+    uses: ./.github/workflows/codeql.yml
+
+  # Publicar no instala nada: deja la imagen y su manifiesto disponibles. Cada servidor decide cuándo los toma.
+  # Apagado hasta que exista la variable de repositorio PUBLICAR_ENTREGAS=si.
+  publicar:
+    needs: [pruebas, auditoria, imagen, despliegue, codeql]
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && vars.PUBLICAR_ENTREGAS == 'si'
+    runs-on: ubuntu-latest
+    permissions: { contents: write, packages: write }
+    concurrency: { group: publicar, cancel-in-progress: false }
+    env: { IMAGEN: "ghcr.io/glunabim-oss/soren-gela", GH_TOKEN: "${{ github.token }}" }
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - id: entrega
+        run: node scripts/entrega.ts decidir >> "$GITHUB_OUTPUT"
+      - if: steps.entrega.outputs.publicar == 'true'
+        uses: actions/download-artifact@v4
+        with: { name: imagen, path: "${{ runner.temp }}" }
+      - if: steps.entrega.outputs.publicar == 'true'
+        env: { VERSION: "${{ steps.entrega.outputs.version }}" }
+        run: |
+          docker load --input "$RUNNER_TEMP/imagen.tar.gz"
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          ./scripts/publicar.sh soren:candidata manifiesto.json
+          borrador="$(gh release view "v$VERSION" --json isDraft --jq .isDraft 2>/dev/null || true)"
+          if [ "$borrador" = false ]; then echo "La entrega $VERSION ya existe: no se modifica."; exit 0; fi
+          # Un intento anterior pudo quedar a medias, sin publicarse.
+          [ -z "$borrador" ] || gh release delete "v$VERSION" --yes
+          { jq -r '.novedades[] | "- " + .' manifiesto.json; echo; jq -r '"Imagen: `\(.imagen)@\(.digest)`"' manifiesto.json; } > notas.md
+          gh release create "v$VERSION" manifiesto.json --target "$GITHUB_SHA" --title "SOREN $VERSION" --notes-file notas.md

@@ -8,3 +8,5 @@ importaciones
 **/.env
 **/.env.*
 despliegue/respaldos
+despliegue/.estado
+auditoria

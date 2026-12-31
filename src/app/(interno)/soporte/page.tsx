@@ -1,5 +1,6 @@
 import Form from "next/form";
 import { ALERTAS_TECNICAS, type ClaveAlerta, SEVERIDADES } from "@/dominio/alertas-tecnicas";
+import { ESTADOS_DESPLIEGUE } from "@/dominio/entregas";
 import { CATALOGO, type CodigoError } from "@/dominio/errores";
 import { puede } from "@/modulos/nucleo";
 import { panelSoporte, rastrear } from "@/modulos/soporte";
@@ -33,6 +34,15 @@ export default async function Soporte({ searchParams }: { searchParams: Promise<
         : <Vacio titulo="Sin problemas detectados">{vigilando ? "Las condiciones se evalúan cada minuto." : "Es el resultado al abrir esta página. El worker no está en marcha, así que nadie las vigila ni avisará."}</Vacio>}
     </Seccion>
 
+    <Seccion titulo="Versión instalada">
+      <dl className="datos"><dt>Versión</dt><dd>{i.version}</dd><dt>Commit</dt><dd className="mono">{i.revision === "sin-identificar" ? "Sin identificar" : i.revision}</dd><dt>Construida</dt><dd>{p.artefacto.construida ? <Momento v={p.artefacto.construida} /> : "En este equipo"}</dd><dt>Imagen</dt><dd className="mono cortable">{p.artefacto.digest ?? "Sin publicar"}</dd>
+        <dt>Esquema</dt><dd>{p.estado.esquema.base === p.estado.esquema.codigo ? `${p.estado.esquema.base} migraciones, al día` : `La base tiene ${p.estado.esquema.base} y esta versión trae ${p.estado.esquema.codigo}`}. Última: <span className="mono">{p.estado.esquema.ultima}</span></dd></dl>
+    </Seccion>
+
+    <Seccion titulo="Actualizaciones" nota="Las instala un proceso del servidor. SOREN solo muestra lo que ese proceso informa.">
+      <Tabla filas={p.despliegues} vacio={<Vacio titulo="Ninguna registrada" />} columnas={[{ t: "Versión", v: (x) => <><span className="fuerte">{x.version}</span>{x.anterior && <span className="menor tenue"> desde {x.anterior}</span>}</> }, { t: "Estado", v: (x) => <Estado v={x.estado} texto={ESTADOS_DESPLIEGUE[x.estado]} /> }, { t: "Detalle", v: (x) => <span className="menor">{x.detalle}</span> }, { t: "Origen", v: (x) => (x.origen === "manual" ? "Una persona" : "Automática") }, { t: "Inicio", v: (x) => <Momento v={x.inicio} /> }, { t: "Duración", v: (x) => (x.pasos.length > 1 ? hace(Math.round((+new Date(x.actualizado) - +new Date(x.inicio)) / 1000)) : "") }, { t: "Código", v: (x) => <span className="mono">{x.id.slice(0, 8)}</span> }]} />
+    </Seccion>
+
     <Seccion titulo="Servicios">
       <Tabla filas={procesos} vacio={<Vacio titulo="Ningún proceso ha informado">Cada proceso envía una señal por minuto.</Vacio>} columnas={[{ t: "Proceso", v: (x) => <span className="fuerte">{PROCESO[x.tipo] ?? x.tipo}</span> }, { t: "Estado", v: (x) => { const vivo = x.segundos <= 180 && !x.detenido; return <Estado v={vivo ? "correcto" : "revision_manual"} texto={vivo ? "En marcha" : x.detenido ? "Detenido" : "Sin señal"} />; } }, { t: "Última señal", v: (x) => `Hace ${hace(x.segundos)}` }, { t: "En marcha desde", v: (x) => <Momento v={x.iniciado} /> }, { t: "Versión", v: (x) => x.version }, { t: "Últimos 5 minutos", v: (x) => { const s = x.detalle.solicitudes; return s?.solicitudes ? `${s.solicitudes} solicitudes, ${s.fallos} con fallo, 95 % bajo ${s.p95Ms} ms` : <span className="tenue">Sin solicitudes medidas</span>; } }]} />
       <dl className="datos"><dt>Base de datos</dt><dd>{si(true)} {p.estado.baseMb} MB</dd><dt>Almacenamiento</dt><dd>{si(p.almacen)}</dd><dt>Trabajos</dt><dd>{cola.en_cola} en cola, {cola.revision_manual} en revisión</dd>
@@ -42,7 +52,8 @@ export default async function Soporte({ searchParams }: { searchParams: Promise<
     <section id="rastreo" className="seccion"><header><h2>Rastrear un código</h2></header><p className="menor tenue">El código que ve una persona cuando algo falla, o el que devuelve la API en X-Correlacion.</p>
       <Form action="/soporte" className="filtros" role="search"><label><span className="oculto">Código</span><input type="search" name="codigo" defaultValue={codigo} placeholder="Ej.: 3f9a21bc" minLength={8} /></label><button className="boton">Rastrear</button></Form>
       {r === null && <Vacio titulo="Ese código no es válido">Debe tener al menos 8 caracteres.</Vacio>}
-      {r && (r.eventos.length + r.trabajos.length + r.incidentes.length === 0 ? <Vacio titulo="Nada registrado con ese código">Una consulta sin cambios ni fallos solo deja huella en el registro técnico del servidor.</Vacio> : <>
+      {r && (r.despliegues.length + r.eventos.length + r.trabajos.length + r.incidentes.length === 0 ? <Vacio titulo="Nada registrado con ese código">Una consulta sin cambios ni fallos solo deja huella en el registro técnico del servidor.</Vacio> : <>
+        {r.despliegues.length > 0 && <Tabla filas={r.despliegues.flatMap((d) => d.pasos.map((x, n) => ({ id: `${d.id}-${n}`, version: d.version, ...x })))} vacio={null} columnas={[{ t: "Actualización", v: (x) => <span className="fuerte">{x.version}</span> }, { t: "Paso", v: (x) => <Estado v={x.estado} texto={ESTADOS_DESPLIEGUE[x.estado]} /> }, { t: "Fecha", v: (x) => <Momento v={x.en} /> }]} />}
         {r.eventos.length > 0 && <Tabla filas={r.eventos} vacio={null} columnas={[{ t: "Cambio registrado", v: (x) => <span className="fuerte">{x.accion}</span> }, { t: "Operación", v: (x) => x.operacion ?? "" }, { t: "Actor", v: (x) => x.actor_tipo }, { t: "Fecha", v: (x) => <Momento v={x.momento} /> }]} />}
         {r.trabajos.length > 0 && <Tabla filas={r.trabajos} vacio={null} columnas={[{ t: "Trabajo", v: (x) => <span className="fuerte">{NOMBRE_TRABAJO[x.tipo] ?? x.tipo}</span> }, { t: "Estado", v: (x) => <Estado v={x.estado} /> }, { t: "Intento", num: true, v: (x) => x.numero ?? "" }, { t: "Resultado", v: (x) => x.codigo ?? x.resultado ?? "" }, { t: "Inicio", v: (x) => x.inicio && <Momento v={x.inicio} /> }]} />}
         {r.incidentes.length > 0 && <Tabla filas={r.incidentes} vacio={null} columnas={[{ t: "Incidente", v: (x) => <span className="fuerte">{x.codigo}</span> }, { t: "Operación", v: (x) => x.operacion ?? "" }, { t: "Mensaje técnico", v: (x) => x.mensaje }, { t: "Último", v: (x) => <Momento v={x.ultimo} /> }]} />}</>)}

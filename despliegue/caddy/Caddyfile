@@ -1,0 +1,23 @@
+# Caddy obtiene y renueva los certificados cuando el DNS ya apunta a este servidor.
+(soren) {
+	encode zstd gzip
+	reverse_proxy {args[0]} {
+		# Durante una actualización espera a que el proceso nuevo atienda. Un envío solo se reintenta si no llegó a conectarse: nada se registra dos veces.
+		lb_try_duration 25s
+		lb_try_interval 300ms
+	}
+	handle_errors 502 503 504 {
+		header Retry-After 30
+		header Cache-Control no-store
+		@api path /api/*
+		respond @api `{"error":{"codigo":"en_actualizacion","mensaje":"SOREN se está actualizando. Vuelve a intentarlo en un momento."}}` 503
+		header Content-Type "text/html; charset=utf-8"
+		respond `<!doctype html><html lang="es"><meta name="viewport" content="width=device-width"><meta http-equiv="refresh" content="15"><title>SOREN</title><body style="font-family:Segoe UI,sans-serif;max-width:32rem;margin:20vh auto;padding:1rem"><h1>SOREN se está actualizando</h1><p>Lo guardado está a salvo. Esta página vuelve a intentarlo sola en unos segundos.</p></body></html>` 503
+	}
+}
+{$DOMINIO_GESTION} {
+	import soren gestion:3000
+}
+{$DOMINIO_PORTAL} {
+	import soren portal:3000
+}

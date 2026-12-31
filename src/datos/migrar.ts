@@ -10,6 +10,8 @@ export async function migrar(url: string, carpeta = process.env.MIGRACIONES ?? p
   try {
     // Un solo proceso migra a la vez, aunque arranquen varios contenedores.
     await cliente.query("select pg_advisory_lock(727366)");
+    // Las personas pueden seguir trabajando mientras se migra: si una tabla está ocupada, se desiste sin cambiar nada en vez de detener a todos.
+    await cliente.query("set lock_timeout = '10s'");
     await migrate(drizzle(cliente), { migrationsFolder: carpeta });
     const roles = await aplicarRoles(cliente);
     // Con separación obligatoria, un rol que falta detiene el despliegue en vez de dejarlo a medio proteger.

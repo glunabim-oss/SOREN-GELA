@@ -22,7 +22,11 @@
 | Monitor externo | VERIFICADA contra una instalación local; PENDIENTE DE CONFIGURACIÓN EXTERNA | Falta dónde instalarlo |
 | Respaldo y verificación de restauración | VERIFICADA en contenedores; PENDIENTE DE CONFIGURACIÓN EXTERNA | Falta programarlos en el VPS |
 | Copia fuera del VPS | IMPLEMENTADA; PENDIENTE DE CONFIGURACIÓN EXTERNA | Nunca se probó con un destino real |
-| Actualizar y revertir | VERIFICADA en contenedores | También con una versión rota y una migración incompatible |
+| Versión única y declaración por cambio | VERIFICADA | [Versionado](versionado.md); GitHub rechaza un cambio sin declarar |
+| Publicación de imagen, Release y manifiesto | IMPLEMENTADA; PENDIENTE DE CONFIGURACIÓN EXTERNA | Probada contra un registro local. Falta `PUBLICAR_ENTREGAS=si` y la primera publicación real en GitHub |
+| Actualizar, volver y registrar | VERIFICADA en contenedores; PENDIENTE DE CONFIGURACIÓN EXTERNA | Con versión rota, migración fallida, cambio incompatible, artefacto alterado, interrupción y dos despliegues a la vez. Falta el VPS |
+| Actualización automática en horario | VERIFICADA en contenedores; PENDIENTE DE CONFIGURACIÓN EXTERNA | El temporizador de systemd nunca ha corrido en un servidor |
+| Aviso de versión nueva y borradores | VERIFICADA | En navegador. No cubre lo escrito en una celda o fila nueva de un tablero |
 | Controles de código | VERIFICADA | `npm run auditar` y GitHub. CodeQL depende de que esté habilitado en el repositorio |
 | Procedimientos | IMPLEMENTADA | [Diez](procedimientos/README.md). Falta un simulacro con las personas responsables |
 | Objetivos de servicio | PENDIENTE DE CONFIGURACIÓN EXTERNA | Son [propuestas](observabilidad.md), sin medir |
@@ -52,10 +56,11 @@ La interfaz son **tableros**: grupos con color, celdas editables, subelementos, 
 5. Cómo entran las cuotas y los cobros históricos de Monday.
 
 **Configuración externa**
-1. VPS, cortafuegos, DNS y certificados.
-2. Bucket con versionado y sus dos credenciales.
-3. Copia externa cifrada de los respaldos y copia de `.env` fuera del VPS.
-4. Monitor externo, canal de avisos y un simulacro de recuperación completo.
+1. Encender la publicación en GitHub y proteger `main` y las etiquetas: [pasos](versionado.md#activarlo).
+2. VPS, cortafuegos, DNS y certificados.
+3. Bucket con versionado y sus dos credenciales.
+4. Copia externa cifrada de los respaldos y copia de `.env` fuera del VPS.
+5. Monitor externo, canal de avisos y un simulacro de recuperación completo.
 
 **Desarrollo**
 1. Segundo factor y recuperación de clave por correo. Hoy un administrador crea las cuentas y entrega la clave.

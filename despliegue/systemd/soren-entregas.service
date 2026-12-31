@@ -1,0 +1,15 @@
+# Proceso externo a SOREN que busca e instala versiones publicadas. La aplicación no tiene acceso a Docker ni a este servicio.
+[Unit]
+Description=Busca e instala versiones publicadas de SOREN
+Wants=network-online.target
+After=network-online.target docker.service
+
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/soren/despliegue
+ExecStart=/opt/soren/despliegue/actualizar.sh --automatica
+# Copia externa de los respaldos: RESPALDO_REMOTO=copias:soren
+EnvironmentFile=-/etc/soren-despliegue.env
+# Detenerlo a mitad de una migración la dejaría sin supervisión: se le da tiempo de terminar.
+TimeoutStopSec=15min
+KillMode=mixed

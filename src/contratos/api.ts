@@ -1,4 +1,5 @@
 import { z } from "zod";
+import paquete from "../../package.json";
 import { MONEDAS } from "@/dominio/dinero";
 import { CATALOGO, type CodigoError } from "@/dominio/errores";
 import { claves, TAREA } from "@/dominio/estados";
@@ -72,7 +73,7 @@ export function especificacion() {
     };
   }
   return {
-    openapi: "3.1.0", info: { title: "SOREN API", version: "1.1.0", description: "Mismos casos de uso y reglas que la interfaz. Los alcances de un servicio excluyen aprobar, adjudicar, registrar cobros, liquidar, publicar y administrar." },
+    openapi: "3.1.0", info: { title: "SOREN API", version: paquete.version, description: "Mismos casos de uso y reglas que la interfaz. Los alcances de un servicio excluyen aprobar, adjudicar, registrar cobros, liquidar, publicar y administrar." },
     servers: [{ url: "/api/v1" }], security: [{ credencial: [] }], paths,
     components: { securitySchemes: { credencial: { type: "http", scheme: "bearer", description: "Credencial de servicio creada en Configuración." } }, schemas: Object.fromEntries(Object.entries(ESQUEMAS).map(([k, s]) => { const { $schema: _, ...j } = z.toJSONSchema(s, { io: "input" }); return [k, j]; })) },
   };

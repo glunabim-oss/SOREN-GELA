@@ -17,3 +17,8 @@ Cada decisión se agrega y no se reescribe: si cambia, se anota una nueva que la
 | 11 | Las migraciones publicadas no cambian y solo agregan | La versión anterior puede seguir trabajando y se puede revertir la imagen | Quitar una columna toma dos versiones |
 | 12 | La recuperación automática se limita a trabajos idempotentes | Repetir otra cosa podría duplicar un cobro o esconder una inconsistencia | Más casos llegan a una persona |
 | 13 | El estilo del código no se reformatea con una herramienta | Reescribiría todos los archivos sin mejorar ninguno. ESLint revisa errores, no apariencia | La apariencia se cuida en la revisión |
+| 14 | La versión y sus novedades se declaran en cada cambio, como en LIV. Sin robots que hagan commits | Una sola fuente, sin ciclos ni números que aparecen solos. `semver` calcula el siguiente | Dos cambios en paralelo deben ponerse de acuerdo en el número |
+| 15 | Una imagen por commit, probada y publicada sin reconstruir; el servidor la instala por digest | Lo instalado es exactamente lo comprobado. Reemplaza a construir en el VPS | Depende de un registro externo para actualizar, no para funcionar |
+| 16 | Actualiza un guion del servidor, no la aplicación | Dar Docker a la web equivale a darle el servidor completo | SOREN no tiene un botón «Actualizar» |
+| 17 | Mantenimiento breve en vez de dos versiones a la vez | Duplicar los procesos no cabe con holgura en 4 GB y obliga a coordinar el worker | Unos segundos de espera al actualizar |
+| 18 | Un fallo devuelve la imagen, nunca los datos | Restaurar un respaldo borraría trabajo real sin que nadie lo decidiera | Tras una migración incompatible hace falta una persona |

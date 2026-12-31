@@ -1,4 +1,5 @@
 import { sql } from "drizzle-orm";
+import { ESTADOS_DESPLIEGUE, type EstadoDespliegue } from "../dominio/entregas";
 import {
   type AnyPgColumn, bigint, boolean, check, date, foreignKey, index, integer, jsonb, numeric, pgTable, primaryKey, text, timestamp, unique, uniqueIndex, uuid,
 } from "drizzle-orm/pg-core";
@@ -671,6 +672,24 @@ export const respaldos = pgTable("respaldos", {
   detalle: text(),
   creadoEn: creado(),
 }, (t) => [index().on(t.tipo, t.creadoEn), enLista("respaldos_tipo", t.tipo, ["respaldo", "restauracion"])]);
+
+/** Pasos de cada despliegue, tal como los informa el proceso externo que actualiza el servidor. Solo se agregan. */
+export const despliegueEventos = pgTable("despliegue_eventos", {
+  id: bigint({ mode: "number" }).primaryKey().generatedAlwaysAsIdentity(),
+  /** Une los pasos de un mismo intento. Sus primeros caracteres sirven como código de rastreo. */
+  despliegue: uuid().notNull(),
+  estado: text().$type<EstadoDespliegue>().notNull(),
+  version: text().notNull(),
+  revision: text().notNull(),
+  digest: text(),
+  versionAnterior: text(),
+  origen: text().notNull(),
+  /** Migraciones aplicadas en la base en ese momento. */
+  esquema: integer(),
+  respaldo: text(),
+  detalle: text(),
+  creadoEn: creado(),
+}, (t) => [index().on(t.despliegue), enLista("despliegue_eventos_estado", t.estado, Object.keys(ESTADOS_DESPLIEGUE)), enLista("despliegue_eventos_origen", t.origen, ["manual", "automatica"])]);
 
 /** Alertas de la plataforma. Las de negocio están en `alertas`. */
 export const alertasTecnicas = pgTable("alertas_tecnicas", {

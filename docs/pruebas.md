@@ -15,7 +15,9 @@ Cada archivo de `pruebas/arneses/` protege un riesgo. Usan PostgreSQL real con d
 | Migración | `migracion` | Correspondencias y conciliación |
 | Recuperación | `recuperacion` | Fallos a mitad de camino, respaldo y restauración |
 | Trazabilidad y soporte | `trazabilidad` | Correlación, registro sin secretos, incidentes y alertas |
+| Entregas | `entregas` | Versión única, declaración de cada cambio, manifiesto y registro de despliegues |
 | Despliegue | `pruebas/despliegue/instalar.sh` | Instalación completa en contenedores |
+| Actualización | `pruebas/despliegue/entregas.sh` | Instalar, volver, negarse y recuperarse, con un registro y entregas locales |
 
 ## Fallos provocados
 
@@ -29,6 +31,7 @@ Cada archivo de `pruebas/arneses/` protege un riesgo. Usan PostgreSQL real con d
 | Sesión o acceso revocado | `recuperacion`, `portal`, `integraciones` |
 | Proyecto no autorizado | `permisos`, `integraciones` |
 | Canal de avisos caído | `trazabilidad` |
+| Versión que no arranca; migración que falla; despliegue interrumpido o repetido; artefacto alterado | actualización |
 
 ## Ejecutar
 
@@ -40,11 +43,17 @@ npm test
 npm test -- recuperacion
 ```
 
-El despliegue necesita Docker y tarda un par de minutos:
+Los de contenedores necesitan Docker y la imagen `soren:local`. Cada uno tarda alrededor de un minuto y pueden correr a la vez:
 
 ```bash
 ./pruebas/despliegue/instalar.sh
 ```
+
+```bash
+./pruebas/despliegue/entregas.sh actualizar
+```
+
+Los otros dos son `fallas` e `incompatibles`.
 
 ## Reproducir un incidente
 

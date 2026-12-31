@@ -4,7 +4,7 @@ import { usePathname, useSearchParams } from "next/navigation";
 import { memo, useCallback, useDeferredValue, useEffect, useMemo, useOptimistic, useRef, useState, useTransition, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
 import { formatearFecha } from "@/dominio/fechas";
 import type { Destino } from "@/modulos/tableros";
-import { Campo, DialogoAbierto, Formulario, useAvisar } from "@/ui/cliente";
+import { Campo, DialogoAbierto, Formulario, useAvisar, sinRespuesta } from "@/ui/cliente";
 import { colorEstable } from "@/ui/colores";
 import { agregarFila, editarCelda, editarCeldaCon, editarVarias, editarVariasCon } from "@/web/acciones/tableros";
 import type { Resultado } from "@/web/ejecutar";
@@ -63,7 +63,7 @@ function Agregar({ texto, tablero, destino, elige, columnas, sub, color }: { tex
     if (elige && !elegido) { avisar(`Elige ${elige.etiqueta.toLowerCase()} para agregarla.`, true); return; }
     iniciar(async () => {
       try { const r = await agregarFila(tablero, v.trim(), { ...destino, ...(elige ? { clienteId: elegido } : {}) }); if (!r.ok) avisar(Object.values(r.campos ?? {})[0] ?? r.error, true); else setV(""); }
-      catch { avisar("No hubo respuesta del servidor. Vuelve a intentarlo: tu texto sigue aquí.", true); }
+      catch (e) { avisar(sinRespuesta(e, "No hubo respuesta del servidor. Vuelve a intentarlo: tu texto sigue aquí."), true); }
       ref.current?.focus();
     });
   };
@@ -116,7 +116,7 @@ export function Tablero({ datos, nuevo }: { datos: DatosTablero; nuevo?: ReactNo
 
   const correr = useCallback(async (accion: () => Promise<Resultado>) => {
     try { const r = await accion(); if (!r.ok) avisar(Object.values(r.campos ?? {})[0] ?? r.error, true); else if (r.mensaje) avisar(r.mensaje); return r.ok; }
-    catch { avisar("No hubo respuesta del servidor. El cambio no se guardó.", true); return false; }
+    catch (e) { avisar(sinRespuesta(e, "No hubo respuesta del servidor. El cambio no se guardó."), true); return false; }
   }, [avisar]);
   const cambiar: Cambiar = useCallback((fila, col, v) => {
     const p = col.pide?.[v ?? ""] ?? col.pide?.["*"];

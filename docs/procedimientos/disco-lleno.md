@@ -10,7 +10,7 @@ df -h / && docker system df && du -sh respaldos
 
 ## Liberar, en este orden
 
-1. Imágenes antiguas de SOREN. Conserva la actual y la de `.version-anterior`, que hace falta para revertir:
+1. Imágenes antiguas de SOREN. Conserva la actual y la de `.estado/anterior`, que hace falta para revertir:
 
 ```bash
 docker images soren
@@ -20,10 +20,10 @@ docker images soren
 docker rmi soren:VERSION_ANTIGUA
 ```
 
-2. Restos de compilación:
+2. Imágenes sin nombre, de descargas interrumpidas:
 
 ```bash
-docker builder prune --force --keep-storage 2GB
+docker image prune --force
 ```
 
 3. Respaldos locales, **solo** si su copia externa está comprobada en Soporte técnico. Conserva al menos los 7 últimos.

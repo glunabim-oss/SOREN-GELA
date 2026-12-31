@@ -1,7 +1,6 @@
 name: Seguridad del código
 on:
-  pull_request:
-  push: { branches: [main] }
+  workflow_call:   # en cada cambio lo llama «Pruebas», para que publicar dependa de él
   schedule: [{ cron: "23 7 * * 1" }]
 permissions: { contents: read, security-events: write, actions: read }
 jobs:

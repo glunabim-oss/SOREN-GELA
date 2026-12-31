@@ -1,8 +1,10 @@
 "use client";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { unstable_isUnrecognizedActionError as accionDeOtraVersion, usePathname, useRouter } from "next/navigation";
 import { createContext, useCallback, useContext, useEffect, useId, useRef, useState, useSyncExternalStore, useTransition, type ReactNode } from "react";
+import { type Borrador, claveDe, guardar as guardarBorrador, leerCampos, olvidar, pendiente, reponer } from "@/ui/borrador";
 import { Dibujo } from "@/ui/marca";
+import { useInstalada } from "@/ui/version";
 import { calcularPresupuesto, planificarCuotas } from "@/dominio/cuotas";
 import { aTexto, formatear, leerNumeroLocal, sumaPorcentajes, type Moneda } from "@/dominio/dinero";
 import type { Resultado } from "@/web/ejecutar";
@@ -90,6 +92,14 @@ export function DialogoAbierto({ titulo, cerrar, children }: { titulo: string; c
 
 /* ---------- Formularios ---------- */
 const CtxErrores = createContext<Record<string, string>>({});
+const CtxBorrador = createContext<Borrador["valores"] | null>(null);
+/** Las listas que se editan por filas viajan en un campo oculto: se reponen desde ahí. */
+function useFilasGuardadas<T>(nombre: string, poner: (filas: T[]) => void) {
+  const v = useContext(CtxBorrador)?.[nombre]?.[0];
+  useEffect(() => { if (v) try { poner(JSON.parse(v) as T[]); } catch { /* borrador ilegible */ } }, [v]);
+}
+const RECARGAR = "SOREN se actualizó mientras trabajabas y no se guardó nada. Recarga la página y vuelve a enviar: lo que escribiste se conserva.";
+export const sinRespuesta = (e: unknown, otro: string) => { if (!accionDeOtraVersion(e)) return otro; dispatchEvent(new Event("soren:version")); return RECARGAR; };
 const sinCambios = () => () => {};
 /** Falso hasta que la página puede atender eventos: antes de eso el navegador enviaría el formulario por su cuenta. */
 const useLista = () => useSyncExternalStore(sinCambios, () => true, () => false);
@@ -102,6 +112,24 @@ export function Formulario({ accion, enviar = "Guardar", clase, riesgo, children
   const router = useRouter();
   const avisar = useContext(CtxAvisos);
   const cerrar = useContext(CtxDialogo);
+  const { revision, usuario } = useInstalada();
+  const clave = useRef(""), [recuperado, setRecuperado] = useState<Borrador["valores"] | null>(null), [vez, setVez] = useState(0);
+  useEffect(() => {
+    const f = ref.current;
+    if (!f || !usuario) return;
+    clave.current = claveDe(usuario, enviar, leerCampos(f));
+    const b = pendiente(clave.current, revision);
+    if (!b) return;
+    setRecuperado(b.valores);
+    // Algunos campos aparecen según el valor de otro: esos se completan en una segunda pasada.
+    if (reponer(f, b.valores)) setTimeout(() => { if (ref.current) reponer(ref.current, b.valores); }, 50);
+  }, [usuario, revision, enviar, vez]);
+  // En el siguiente turno, cuando las listas por filas ya actualizaron su campo oculto.
+  const conservar = () => void setTimeout(() => {
+    if (!clave.current || !ref.current) return;
+    const valores = leerCampos(ref.current);
+    if (clave.current === claveDe(usuario, enviar, valores)) olvidar(clave.current); else guardarBorrador(clave.current, { revision, valores });
+  });
   const errores = r && !r.ok ? (r.campos ?? {}) : {};
   useEffect(() => { if (r && !r.ok) ref.current?.querySelector<HTMLElement>("[aria-invalid=true], .error-general")?.focus(); }, [r]);
   const alEnviar = (e: React.FormEvent<HTMLFormElement>) => {
@@ -110,9 +138,10 @@ export function Formulario({ accion, enviar = "Guardar", clase, riesgo, children
     const datos = new FormData(e.currentTarget);
     iniciar(async () => {
       let x: Resultado;
-      try { x = await accion(datos); } catch { x = { ok: false, error: "No hubo respuesta del servidor. Revisa tu conexión y vuelve a enviar: lo que escribiste sigue aquí." }; }
+      try { x = await accion(datos); } catch (e) { x = { ok: false, error: sinRespuesta(e, "No hubo respuesta del servidor. Revisa tu conexión y vuelve a enviar: lo que escribiste sigue aquí.") }; }
       setR(x);
       if (!x.ok) return;
+      olvidar(clave.current); setRecuperado(null);
       if (x.mensaje) avisar(x.mensaje);
       if (x.revelar) return;
       if (limpiar) ref.current?.reset();
@@ -122,11 +151,12 @@ export function Formulario({ accion, enviar = "Guardar", clase, riesgo, children
   };
   const sueltos = r && !r.ok ? Object.entries(errores).filter(([k]) => !ref.current?.elements.namedItem(k)) : [];
   if (r?.ok && r.revelar) return <Revelado {...r.revelar} alCerrar={() => { setR(null); cerrar?.(); }} />;
-  return <form ref={ref} className={clase ?? "formulario"} method="post" onSubmit={alEnviar} noValidate><CtxErrores value={errores}>
+  return <form ref={ref} className={clase ?? "formulario"} method="post" onSubmit={alEnviar} onInput={conservar} onClick={conservar} noValidate key={vez}><CtxErrores value={errores}><CtxBorrador value={recuperado}>
+    {recuperado && <div className="recuperado" role="status">Recuperamos lo que habías escrito antes de la actualización. Revísalo antes de enviar.<button type="button" className="boton texto" onClick={() => { olvidar(clave.current); setRecuperado(null); setVez(vez + 1); }}>Descartar</button></div>}
     {children}
     {r && !r.ok && <div className="error-general" role="alert" tabIndex={-1}>{r.error}{sueltos.map(([k, v]) => <div key={k}>{v}</div>)}</div>}
     <div><button className={`boton ${riesgo ? "riesgo" : "principal"}`} disabled={ocupado || !lista}>{ocupado ? "Guardando…" : enviar}</button></div>
-  </CtxErrores></form>;
+  </CtxBorrador></CtxErrores></form>;
 }
 function Revelado({ titulo, valor, nota, alCerrar }: { titulo: string; valor: string; nota: string; alCerrar: () => void }) {
   const [copiado, setCopiado] = useState(false);
@@ -157,14 +187,14 @@ export function BotonAccion({ accion, children, clase = "boton chico" }: { accio
   const [ocupado, iniciar] = useTransition();
   const avisar = useContext(CtxAvisos);
   return <button type="button" className={clase} disabled={ocupado} onClick={() => iniciar(async () => {
-    try { const r = await accion(); if (!r.ok) avisar(r.error, true); else if (r.mensaje) avisar(r.mensaje); } catch { avisar("No hubo respuesta del servidor. Vuelve a intentarlo.", true); }
+    try { const r = await accion(); if (!r.ok) avisar(r.error, true); else if (r.mensaje) avisar(r.mensaje); } catch (e) { avisar(sinRespuesta(e, "No hubo respuesta del servidor. Vuelve a intentarlo."), true); }
   })}>{children}</button>;
 }
 export function SelectorEstado({ actual, opciones, accion, etiqueta }: { actual: string; opciones: { v: string; t: string }[]; accion: (estado: string) => Promise<Resultado>; etiqueta: string }) {
   const [ocupado, iniciar] = useTransition();
   const avisar = useContext(CtxAvisos);
   return <select className="selector-estado" aria-label={etiqueta} value={actual} disabled={ocupado} onChange={(e) => { const v = e.target.value; iniciar(async () => {
-    try { const r = await accion(v); if (!r.ok) avisar(r.error, true); } catch { avisar("No hubo respuesta del servidor. Vuelve a intentarlo.", true); }
+    try { const r = await accion(v); if (!r.ok) avisar(r.error, true); } catch (x) { avisar(sinRespuesta(x, "No hubo respuesta del servidor. Vuelve a intentarlo."), true); }
   }); }}>{opciones.map((o) => <option key={o.v} value={o.v}>{o.t}</option>)}</select>;
 }
 
@@ -181,6 +211,7 @@ export function EditorPresupuesto({ inicial }: { inicial: { moneda: Moneda; neto
   const [imp, setImp] = useState(inicial.impuestoPuntos);
   const n = useRef(inicial.hitos.length);
   const [hitos, setHitos] = useState<Hito[]>(inicial.hitos.map((h, i) => ({ clave: i, descripcion: h.descripcion, porcentaje: h.porcentaje, diasPlazo: h.diasPlazo?.toString() ?? "" })));
+  useFilasGuardadas<Omit<Hito, "clave">>("hitos", (l) => setHitos(l.map((h) => ({ ...h, clave: n.current++ }))));
   const errores = useContext(CtxErrores);
   const cambiar = (clave: number, c: Partial<Hito>) => setHitos((l) => l.map((h) => (h.clave === clave ? { ...h, ...c } : h)));
   const puntos = hitos.map((h) => leer(h.porcentaje));
@@ -218,6 +249,7 @@ export function EditorPresupuesto({ inicial }: { inicial: { moneda: Moneda; neto
 export function EditorReparto({ participantes, inicial }: { participantes: { id: string; nombre: string }[]; inicial: { participanteId: string; porcentaje: string }[] }) {
   const n = useRef(inicial.length || 1);
   const [partes, setPartes] = useState((inicial.length ? inicial : [{ participanteId: "", porcentaje: "" }]).map((p, i) => ({ ...p, clave: i })));
+  useFilasGuardadas<{ participanteId: string; porcentaje: string }>("partes", (l) => setPartes(l.map((p) => ({ ...p, clave: n.current++ }))));
   const cambiar = (clave: number, c: object) => setPartes((l) => l.map((p) => (p.clave === clave ? { ...p, ...c } : p)));
   return <fieldset><legend>Distribución del neto cobrado</legend>
     <div className="partes">{partes.map((p, i) => <div className="linea sin-plazo" key={p.clave}>

@@ -4,7 +4,7 @@
 
 Estado de la plataforma, supervisión, alertas técnicas y paquete de diagnóstico.
 
-**Tablas que controla:** `alertas_tecnicas`, `respaldos`
+**Tablas que controla:** `alertas_tecnicas`, `respaldos`, `despliegue_eventos`
 
 **Escrituras acordadas en tablas de otro módulo:**
 

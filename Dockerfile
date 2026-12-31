@@ -17,11 +17,14 @@ COPY --from=construir --chown=node:node /app/.next/standalone ./
 COPY --from=construir --chown=node:node /app/.next/static ./.next/static
 COPY --from=construir --chown=node:node /app/dist ./dist
 COPY --from=construir --chown=node:node /app/src/datos/migraciones ./migraciones
-# Identifica la versión en el registro técnico, en Soporte técnico y en la propia imagen.
+# Identidad de la imagen. La versión sale de package.json; construir con otra es un error.
+COPY --from=construir --chown=node:node /app/package.json ./package.json
 ARG SOREN_VERSION=local
 ARG SOREN_REVISION=sin-identificar
-ENV SOREN_VERSION=$SOREN_VERSION SOREN_REVISION=$SOREN_REVISION
-LABEL org.opencontainers.image.title="SOREN" org.opencontainers.image.version=$SOREN_VERSION org.opencontainers.image.revision=$SOREN_REVISION
+ARG SOREN_CONSTRUIDA=
+RUN node -e 'const [v, revision, c] = process.argv.slice(1), { version } = require("./package.json"); if (v !== "local" && v !== version) throw new Error(`package.json dice ${version}, no ${v}`); require("fs").writeFileSync("identidad.json", JSON.stringify({ version, revision, construida: c || new Date().toISOString() }))' "$SOREN_VERSION" "$SOREN_REVISION" "$SOREN_CONSTRUIDA"
+ENV SOREN_IDENTIDAD=/app/identidad.json
+LABEL org.opencontainers.image.title="SOREN" org.opencontainers.image.source="https://github.com/glunabim-oss/SOREN-GELA" org.opencontainers.image.version=$SOREN_VERSION org.opencontainers.image.revision=$SOREN_REVISION org.opencontainers.image.created=$SOREN_CONSTRUIDA
 RUN mkdir -p /app/almacen && chown node:node /app/almacen
 USER node
 EXPOSE 3000

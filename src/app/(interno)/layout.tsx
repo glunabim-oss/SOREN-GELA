@@ -5,6 +5,7 @@ import type { Permiso } from "@/dominio/permisos";
 import { indiceProyectos } from "@/modulos/operaciones";
 import { Avisos, Navegacion, type Enlace } from "@/ui/cliente";
 import { LogoGela, NombreSoren } from "@/ui/marca";
+import { CerrarSesion, EnlaceVersion, VigilarVersion } from "@/ui/version";
 import { salir } from "@/web/acciones/cuenta";
 import { instalacion } from "@/observabilidad/version";
 import { exigirSesion } from "@/web/sesion";
@@ -23,9 +24,9 @@ export default async function Interno({ children }: { children: ReactNode }) {
   const { actor, organizacion } = await exigirSesion();
   const proyectos = actor.permisos.has("proyectos.leer") ? await indiceProyectos(actor) : [];
   const enlaces = MENU.filter((m) => !m.permiso || actor.permisos.has(m.permiso)).map(({ permiso: _, ...m }) => m);
-  return <Avisos><a className="saltar" href="#contenido">Ir al contenido</a><header className="barra"><Link href="/" className="marca"><LogoGela alto={36} /><NombreSoren alto={24} /></Link><Form action="/buscar" role="search"><label><span className="oculto">Buscar en SOREN</span><input type="search" name="q" placeholder="Buscar proyectos, clientes o tareas" /></label></Form>{instalacion.ambiente === "revision" && <strong className="barra-demo">Ambiente de revisión</strong>}{organizacion.esDemostracion && <strong className="barra-demo">Datos de demostración</strong>}</header>
+  return <Avisos><VigilarVersion version={instalacion.version} revision={instalacion.revision} usuario={actor.id ?? ""}><a className="saltar" href="#contenido">Ir al contenido</a><header className="barra"><Link href="/" className="marca"><LogoGela alto={36} /><NombreSoren alto={24} /></Link><Form action="/buscar" role="search"><label><span className="oculto">Buscar en SOREN</span><input type="search" name="q" placeholder="Buscar proyectos, clientes o tareas" /></label></Form>{instalacion.ambiente === "revision" && <strong className="barra-demo">Ambiente de revisión</strong>}{organizacion.esDemostracion && <strong className="barra-demo">Datos de demostración</strong>}</header>
   <div className="marco">
-    <Navegacion enlaces={enlaces} proyectos={proyectos} pie={<><span>{actor.nombre}</span><Link href="/clave">Cambiar clave</Link><form action={salir}><button className="boton chico">Cerrar sesión</button></form></>} />
+    <Navegacion enlaces={enlaces} proyectos={proyectos} pie={<><span>{actor.nombre}</span><Link href="/clave">Cambiar clave</Link><CerrarSesion accion={salir} /><EnlaceVersion version={instalacion.version} /></>} />
     <main id="contenido" className="contenido">{children}</main>
-  </div></Avisos>;
+  </div></VigilarVersion></Avisos>;
 }

@@ -1,0 +1,12 @@
+[
+  {
+    "version": "0.1.0",
+    "tipo": "menor",
+    "novedades": [
+      "Comercial, Finanzas, Operaciones y Dirección trabajan sobre el mismo proyecto, en tableros editables.",
+      "Portal del cliente de solo lectura, con publicación explícita y accesos revocables.",
+      "Soporte técnico con estado de los servicios, incidentes y diagnóstico descargable.",
+      "SOREN avisa cuando hay una versión nueva y conserva lo que estabas escribiendo."
+    ]
+  }
+]

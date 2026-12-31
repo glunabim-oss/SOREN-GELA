@@ -1,8 +1,9 @@
 # Producción y revisión usan este archivo con .env distintos. Consumo previsto y procedimientos: docs/despliegue.md
 name: soren
 x-app: &app
-  image: soren:${VERSION:-local}
-  build: { context: .., args: { SUBIDA_MAXIMA_MB: "${SUBIDA_MAXIMA_MB:-50}", SOREN_VERSION: "${VERSION:-local}", SOREN_REVISION: "${REVISION:-sin-identificar}" } }
+  # Una versión publicada se fija por su digest. «soren:local» es la que se construye a mano para probar.
+  image: ${SOREN_IMAGEN:-soren:local}
+  build: { context: .., args: { SUBIDA_MAXIMA_MB: "${SUBIDA_MAXIMA_MB:-50}" } }
   restart: unless-stopped
   init: true
   read_only: true
@@ -13,6 +14,7 @@ x-app: &app
   networks: [interna, salida]
   logging: &logs { driver: json-file, options: { max-size: 10m, max-file: "5" } }
 x-entorno: &entorno
+  SOREN_IMAGEN: ${SOREN_IMAGEN:-soren:local}
   AMBIENTE: ${AMBIENTE:?define AMBIENTE (produccion o revision)}
   URL_GESTION: https://${DOMINIO_GESTION:?define DOMINIO_GESTION}
   URL_PORTAL: https://${DOMINIO_PORTAL:?define DOMINIO_PORTAL}
@@ -32,7 +34,10 @@ x-web: &web
     test: [CMD, node, -e, "fetch('http://127.0.0.1:3000/api/salud/listo').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
     interval: 15s
     timeout: 8s
-    start_period: 20s
+    start_period: 30s
+    start_interval: 2s
+  # Tiempo para terminar las solicitudes en curso antes de apagarse.
+  stop_grace_period: 45s
 
 services:
   postgres:
@@ -99,6 +104,7 @@ services:
   worker:
     <<: *app
     command: [node, dist/worker.mjs]
+    stop_grace_period: 90s   # termina el trabajo que tiene entre manos
     environment:
       <<: *entorno
       DATABASE_URL: postgres://soren_worker:${CLAVE_BD_WORKER}@postgres:5432/soren
@@ -111,7 +117,7 @@ services:
     restart: unless-stopped
     ports: ["${PUERTO_HTTP:-80}:80", "${PUERTO_HTTPS:-443}:443"]
     environment: { DOMINIO_GESTION: "${DOMINIO_GESTION}", DOMINIO_PORTAL: "${DOMINIO_PORTAL}" }
-    volumes: ["./Caddyfile:/etc/caddy/Caddyfile:ro", "caddy:/data"]
+    volumes: ["./caddy:/etc/caddy:ro", "caddy:/data"]
     networks: [salida]
     depends_on: { gestion: { condition: service_healthy }, portal: { condition: service_healthy } }
     mem_limit: 128m

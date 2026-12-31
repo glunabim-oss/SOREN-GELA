@@ -7,9 +7,9 @@ import type { Indicador } from "@/modulos/direccion";
 import { LogoGela, NombreSoren } from "@/ui/marca";
 
 const TONO: Record<string, string> = {
-  en_desarrollo: "info", en_curso: "info", enviado: "info", propuesta_enviada: "info", en_revision: "info", parcial: "info", ejecutando: "info", prevista: "hueco", pendiente: "hueco", nueva: "hueco", borrador: "hueco", en_cola: "hueco",
-  terminado: "exito", completada: "exito", aprobado: "exito", ganada: "exito", cobrada: "exito", entregado: "exito", pagado: "exito", activo: "exito", correcto: "exito", aprobada: "exito", conciliado: "exito",
-  congelado: "aviso", bloqueada: "aviso", pre_cierre: "aviso", observado: "aviso", alta: "aviso", vencida: "peligro", bloqueado: "peligro", revision_manual: "peligro", critica: "peligro",
+  en_desarrollo: "info", en_curso: "info", enviado: "info", propuesta_enviada: "info", en_revision: "info", parcial: "info", ejecutando: "info", prevista: "hueco", pendiente: "hueco", nueva: "hueco", borrador: "hueco", en_cola: "hueco", disponible: "hueco", programada: "hueco", preparando: "info", migrando: "info", verificando: "info",
+  terminado: "exito", completada: "exito", aprobado: "exito", ganada: "exito", cobrada: "exito", entregado: "exito", pagado: "exito", activo: "exito", correcto: "exito", aprobada: "exito", conciliado: "exito", instalada: "exito",
+  congelado: "aviso", bloqueada: "aviso", pre_cierre: "aviso", observado: "aviso", alta: "aviso", vencida: "peligro", bloqueado: "peligro", revision_manual: "peligro", critica: "peligro", fallida: "peligro", revertida: "aviso",
 };
 export const Estado = ({ v, texto }: { v: string; texto?: string }) => <span className="estado" data-t={TONO[v]}>{texto ?? etiqueta(v)}</span>;
 export const Fecha = ({ v, vence }: { v: string | null | undefined; vence?: boolean }) => <span className={`nowrap ${vence && v && v < hoy() ? "peligro" : v ? "" : "tenue"}`}>{formatearFecha(v)}{vence && v && v < hoy() ? " (vencida)" : ""}</span>;

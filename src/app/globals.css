@@ -188,3 +188,9 @@ td a.titulo { color: var(--texto); font-weight: 600; text-decoration: none; } td
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
 .caida { min-height: 100dvh; display: grid; place-content: center; justify-items: start; gap: var(--e4); padding: var(--e5); max-width: 640px; margin: 0 auto; }
 .mono { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: .92em; }
+.franja { display: flex; flex-wrap: wrap; align-items: center; gap: var(--e3); padding: var(--e3) var(--e5); background: var(--fondo-info); border-bottom: 1px solid var(--linea); }
+.franja > span { flex: 1 1 320px; }
+.recuperado { display: flex; flex-wrap: wrap; align-items: center; gap: var(--e2); padding: var(--e3); border: 1px solid var(--linea); border-radius: var(--radio); }
+.version { font-size: .85em; } .version b { margin-left: var(--e2); }
+.novedades { display: grid; gap: var(--e4); max-width: 760px; } .novedades header { display: flex; align-items: baseline; gap: var(--e3); } .novedades ul { list-style: disc; margin: var(--e3) 0 0; padding-left: 1.2em; display: grid; gap: var(--e2); }
+.cortable { overflow-wrap: anywhere; }
