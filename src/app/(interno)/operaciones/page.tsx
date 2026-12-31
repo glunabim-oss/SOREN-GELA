@@ -1,12 +1,18 @@
-import { Encabezado, uno, type Params } from "@/ui/base";
-import { EnPanel, PanelProyecto } from "@/ui/paneles";
-import { tableroProyectos } from "@/ui/tablero/definiciones";
-import { Tablero } from "@/ui/tablero/tablero";
+import Link from "next/link";
+import { redirect } from "next/navigation";
+import { hoy } from "@/dominio/fechas";
+import { listarPersonas, puede } from "@/modulos/nucleo";
+import { proyectosEnObra } from "@/modulos/operaciones";
+import { Encabezado, uno, Vacio, type Params } from "@/ui/base";
+import { Obra } from "@/ui/edificio/obra";
 import { exigirSesion } from "@/web/sesion";
-export const metadata = { title: "Master de proyectos" };
-export default async function Master({ searchParams }: { searchParams: Promise<Params> }) {
+export const metadata = { title: "Operaciones" };
+export default async function Operaciones({ searchParams }: { searchParams: Promise<Params> }) {
   const { actor } = await exigirSesion("proyectos.leer"), p = await searchParams;
-  return <><Encabezado titulo="Master de proyectos" descripcion="El nombre abre el tablero del proyecto. Los proyectos nacen al adjudicar un presupuesto aprobado." />
-    <Tablero datos={await tableroProyectos(actor, { estado: uno(p, "estado"), atrasados: uno(p, "atrasados") === "1", q: uno(p, "q") })} />
-    <EnPanel id={uno(p, "elemento")} de={(id) => <PanelProyecto actor={actor} id={id} />} /></>;
+  // Aquí estaba el Master: sus enlaces y vistas guardadas siguen abriendo la tabla.
+  const antes = ["v", "elemento", "q", "estado", "atrasados"].flatMap((k) => { const x = uno(p, k); return x ? [[k, x]] : []; });
+  if (antes.length) redirect(`/operaciones/proyectos?${new URLSearchParams(antes)}`);
+  const proyectos = await proyectosEnObra(actor), edita = puede(actor, "proyectos.editar");
+  if (!proyectos.length) return <div className="contenido"><Encabezado titulo="Operaciones" descripcion="Cada edificio es un proyecto; cada piso, una fase."><Link className="boton" href="/operaciones/proyectos">Ver como tabla</Link><Link className="boton" href="/operaciones/plantillas">Plantillas</Link></Encabezado><Vacio titulo="El terreno está libre">Un proyecto nace al adjudicar un presupuesto aprobado, o al conciliar un registro importado.</Vacio></div>;
+  return <Obra proyectos={proyectos} hoy={hoy()} edita={edita} personas={edita ? (await listarPersonas(actor)).map((x) => ({ id: x.id, nombre: x.nombre })) : []} elegido={uno(p, "proyecto")} filtro={uno(p, "filtro")} />;
 }

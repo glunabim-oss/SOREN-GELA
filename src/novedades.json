@@ -1,5 +1,14 @@
 [
   {
+    "version": "0.5.0",
+    "tipo": "menor",
+    "novedades": [
+      "La entrada es ahora un edificio: cada departamento es un piso con su información al día, y al tocarlo entras.",
+      "Operaciones es una obra. Cada proyecto es un edificio que sube un piso al terminar una fase, y los atrasados se marcan en rojo.",
+      "Los departamentos quedan arriba, cada uno con su color. Tu cuenta, tus tareas y la configuración están en el botón con tus iniciales."
+    ]
+  },
+  {
     "version": "0.4.0",
     "tipo": "menor",
     "novedades": [

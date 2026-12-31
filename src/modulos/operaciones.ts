@@ -30,6 +30,20 @@ export async function listarProyectos(a: Actor, f: { q?: string; estado?: string
       and (${contiene(sql`p.nombre || ' ' || p.codigo`, f.q)} or ${f.q ? contiene(sql`c.nombre`, f.q) : sql`false`})
     order by ${orden}, p.id`, f.pagina, f.porPagina);
 }
+export interface FaseObra { id: string; nombre: string; total: number; completadas: number }
+export interface ProyectoObra { id: string; codigo: string; nombre: string; cliente: string; estado: string; estado_motivo: string | null; responsable_id: string | null; responsable: string | null; termino_previsto: string | null; atrasadas: number; fase_actual_id: string | null; fases: FaseObra[]; atraso: boolean }
+/** Proyectos abiertos con sus fases y cuántas tareas principales lleva cada una. Es lo que dibuja la obra de Operaciones. */
+export async function proyectosEnObra(a: Actor): Promise<ProyectoObra[]> {
+  exigir(a, "proyectos.leer");
+  const l = await filas<Omit<ProyectoObra, "atraso">>(sql`
+    select p.id, p.codigo, p.nombre, c.nombre as cliente, p.estado, p.estado_motivo, p.responsable_id, u.nombre as responsable, p.termino_previsto::text, av.atrasadas, p.fase_actual_id, coalesce(fa.fases, '[]') as fases
+    from proyectos p join clientes c on c.id = p.cliente_id left join usuarios u on u.id = p.responsable_id cross join lateral ${AVANCE} av
+      left join lateral (select json_agg(json_build_object('id', f.id, 'nombre', f.nombre, 'total', n.total, 'completadas', n.completadas) order by f.orden) as fases from proyecto_fases f
+        cross join lateral (select count(*) filter (where estado <> 'cancelada')::int as total, count(*) filter (where estado = 'completada')::int as completadas from tareas where fase_id = f.id and padre_id is null) n where f.proyecto_id = p.id) fa on true
+    where p.organizacion_id = ${a.organizacionId} and p.estado in ('en_desarrollo','congelado') and ${proyectosVisibles(a)} order by (p.estado = 'congelado'), p.codigo desc limit 120`);
+  const dia = hoy();
+  return l.map((p) => ({ ...p, atraso: p.estado === "en_desarrollo" && (p.atrasadas > 0 || (!!p.termino_previsto && p.termino_previsto < dia)) }));
+}
 export async function fichaProyecto(a: Actor, id: string) {
   const p = await exigirProyecto(a, id);
   const [x] = await filas<{ cliente: string; fase: string | null; responsable: string | null; oportunidad: string | null; version: number | null; plantilla: string | null; tareas: number; completadas: number; atrasadas: number }>(sql`

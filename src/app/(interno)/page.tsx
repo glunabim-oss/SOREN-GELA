@@ -1,19 +1,20 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { listarAlertas, listarPropuestas } from "@/modulos/direccion";
+import { ZONA } from "@/dominio/fechas";
 import { puede } from "@/modulos/nucleo";
-import { Encabezado, uno, type Params } from "@/ui/base";
-import { EnPanel, PanelTarea } from "@/ui/paneles";
-import { tableroTareas } from "@/ui/tablero/definiciones";
-import { Tablero } from "@/ui/tablero/tablero";
+import { edificio } from "@/modulos/panorama";
+import { uno, type Params } from "@/ui/base";
+import { Edificio } from "@/ui/edificio/edificio";
 import { exigirSesion } from "@/web/sesion";
-export const metadata = { title: "Mi trabajo" };
+export const metadata = { title: "Inicio" };
+const saludo = () => { const h = Number(new Intl.DateTimeFormat("en-GB", { hour: "2-digit", hourCycle: "h23", timeZone: ZONA }).format(new Date())); return h < 12 ? "Buenos días" : h < 20 ? "Buenas tardes" : "Buenas noches"; };
 export default async function Inicio({ searchParams }: { searchParams: Promise<Params> }) {
   const { actor } = await exigirSesion(), p = await searchParams;
   // Quien solo da soporte no tiene tareas ni proyectos.
   if (!puede(actor, "proyectos.leer")) redirect("/soporte");
-  const [datos, alertas, propuestas] = await Promise.all([tableroTareas(actor, "mias", { q: uno(p, "q") }), listarAlertas(actor, 30), puede(actor, "direccion.aprobar") ? listarPropuestas(actor, { estado: "pendiente" }) : null]);
-  return <><Encabezado titulo="Mi trabajo" descripcion={`${actor.nombre.split(" ")[0]}, estas son tus tareas abiertas en todos los proyectos.`} />
-    {(alertas.length > 0 || !!propuestas?.total) && <ul className="tb-alertas">{!!propuestas?.total && <li><Link href="/direccion/aprobaciones">{propuestas.total === 1 ? "1 propuesta espera" : `${propuestas.total} propuestas esperan`} aprobación</Link></li>}{alertas.slice(0, 4).map((x) => <li key={x.id} data-g={x.gravedad}><Link href={x.enlace}>{x.mensaje}</Link></li>)}{alertas.length > 4 && <li className="tenue">y {alertas.length - 4 === 1 ? "1 alerta" : `${alertas.length - 4} alertas`} más</li>}</ul>}
-    <Tablero datos={datos} /><EnPanel id={uno(p, "elemento")} de={(id) => <PanelTarea actor={actor} id={id} />} /></>;
+  // Las direcciones guardadas de cuando el inicio era la lista de tareas siguen sirviendo.
+  const antes = ["v", "elemento", "q"].flatMap((k) => { const x = uno(p, k); return x ? [[k, x]] : []; });
+  if (antes.length) redirect(`/mi-trabajo?${new URLSearchParams(antes)}`);
+  const d = await edificio(actor), { abiertas, atrasadas } = d.tareas;
+  return <Edificio datos={d} saludo={<><h1>{saludo()}, {actor.nombre.split(" ")[0]}</h1><p><Link href="/mi-trabajo">{abiertas ? `Tienes ${abiertas} ${abiertas === 1 ? "tarea abierta" : "tareas abiertas"}` : "No tienes tareas abiertas"}</Link>{atrasadas > 0 && <span className="peligro">{atrasadas === 1 ? "1 atrasada" : `${atrasadas} atrasadas`}</span>}</p></>} />;
 }

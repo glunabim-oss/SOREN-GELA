@@ -53,6 +53,17 @@ El [registro de decisiones](decisiones.md) explica cada una y el costo que acept
 | Portal y gestión en procesos distintos | La misma imagen atiende solo rutas internas o solo rutas del portal, según `SUPERFICIE`. |
 | Las propuestas reemplazan la autonomía | Un servicio propone y una persona aprueba. Al aprobar se ejecuta el caso de uso normal, con los permisos de quien aprueba. |
 
+## El edificio y las escenas
+
+La entrada es un edificio con un piso por departamento, y Operaciones es una obra donde cada proyecto es un edificio y cada fase un piso. Son otra forma de ver y accionar los mismos registros, no otra fuente:
+
+- `src/modulos/panorama.ts` resume las áreas que la persona puede leer. Un área sin permiso no se consulta ni viaja al navegador. Solo lee.
+- `proyectosEnObra` (Operaciones) entrega proyectos abiertos con el avance de cada fase según sus tareas principales. Un proyecto tiene atraso si tiene tareas atrasadas o pasó su término; uno congelado, nunca.
+- Pasar de fase, terminar y cambiar responsable usan los mismos casos de uso que la tabla.
+- `src/ui/edificio/` dibuja en SVG, sin bibliotecas y desde el servidor. Los nombres y botones son HTML, así que funcionan con teclado y lector de pantalla. Con «reducir movimiento» no hay animaciones.
+- El dibujo de Finanzas usa la moneda con más movimiento, sin sumar monedas. Lo lleno es dinero real y lo punteado, previsto.
+- La tabla sigue siendo la vista para muchos datos: `/operaciones/proyectos`. Los enlaces antiguos a `/operaciones` con filtros llevan ahí, y los de la lista de tareas, a `/mi-trabajo`.
+
 ## Tableros
 
 La interfaz toma de Monday la forma de trabajar, no la forma de guardar. Un tablero es una vista sobre las tablas relacionales:

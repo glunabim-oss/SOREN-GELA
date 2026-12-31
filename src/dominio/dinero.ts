@@ -122,14 +122,22 @@ export function clpAUf(clp: bigint, valorUf: string): bigint {
   return dividirRedondeando(clp * FACTOR, v);
 }
 
+const miles = (n: bigint) => n.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ".");
 export function formatear(texto: string | bigint, moneda: Moneda): string {
   const u = typeof texto === "bigint" ? texto : aUnidades(texto);
   const abs = u < 0n ? -u : u;
-  const entero = (abs / FACTOR).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+  const entero = miles(abs / FACTOR);
   let dec = (abs % FACTOR).toString().padStart(ESCALA, "0").slice(0, DECIMALES[moneda]);
   if (moneda === "UF") dec = dec.replace(/0{1,2}$/, "");
   const cifra = `${u < 0n ? "−" : ""}${entero}${dec ? `,${dec}` : ""}`;
   return moneda === "CLP" ? `$ ${cifra}` : `${moneda === "USD" ? "US$" : "UF"} ${cifra}`;
+}
+/** Para leer de un vistazo: "$ 91,3 M". Redondea; el importe exacto está en el registro que lo explica. */
+export function abreviar(texto: string, moneda: Moneda): string {
+  const u = aUnidades(texto), abs = u < 0n ? -u : u, signo = u < 0n ? "−" : "", prefijo = moneda === "CLP" ? "$" : moneda === "USD" ? "US$" : "UF";
+  if (moneda !== "CLP" || abs < 1_000_000n * FACTOR) return `${prefijo} ${signo}${miles(dividirRedondeando(abs, FACTOR))}`;
+  const decimas = dividirRedondeando(abs, 100_000n * FACTOR);
+  return `${prefijo} ${signo}${miles(decimas / 10n)},${decimas % 10n} M`;
 }
 /** Para rellenar un campo editable. */
 export const formatearCampo = (texto: string) => aTexto(aUnidades(texto)).replace(".", ",");

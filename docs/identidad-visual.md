@@ -4,10 +4,12 @@ SOREN usa el formato **GELA Engineering Lab**, el mismo de LIV: marino y cian de
 
 | | |
 |---|---|
-| Fuente única de colores, medidas y letra | `src/app/tokens.css`, versión 1.0.0 |
+| Fuente única de colores, medidas y letra | `src/app/tokens.css`, versión 1.1.0 |
 | Colores de estados y grupos en tableros | `src/ui/colores.ts` |
 | Procedencia | Interfaz de LIV (`ui/cara.css`) y logotipo de GELA, copiados en diciembre de 2026 |
 | Recursos propios | `src/ui/marca/`: logo, plano de fondo, nombre SOREN y letra Selawik (OFL 1.1) |
+
+**Departamentos.** Cada área tiene un color (`--area-…`): Comercial celeste, Operaciones azul, Finanzas verde y Dirección marino. Se aplica con `data-area` en el marco y tiñe menú, títulos y botones de su pantalla. El rojo queda para atrasos y vencimientos.
 
 **Independencia.** Los archivos son copias dentro de SOREN. No se pide nada a LIV ni a Internet para dibujar la interfaz.
 
